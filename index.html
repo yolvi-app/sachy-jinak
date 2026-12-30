@@ -16,7 +16,7 @@
 <style>/* Žlutá + modrá = zelená. Žlutá je tah a výběr, zelená vždycky znamená fúzi. */
 :root {
   --ink: #14224f; --blue: #2753c4; --deep: #1d3f9c; --light: #dfe9fb; --dark: #7ea3e6;
-  --yellow: #ffd02e; --yellow-edge: #cf9d00; --green: #25b765; --red: #ff5a4f; --paper: #f6f9ff;
+  --yellow: #ffd02e; --yellow-edge: #cf9d00; --green: #25b765; --red: #ff5a4f; --lava: #f2571c; --paper: #f6f9ff;
   --board: min(100vw, 560px, calc(100dvh - 292px));
 }
 * { box-sizing: border-box; margin: 0; }
@@ -56,12 +56,24 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 /* Domů */
 #home h1 { padding: 22px 16px 16px; }
 .demo { display: block; position: relative; width: 100%; aspect-ratio: 5 / 3; overflow: hidden; }
-.demo i { position: absolute; width: 20%; height: 33.34%; }
+.demo i { position: absolute; width: 20%; height: 33.4%; }
 .demo b { position: absolute; width: 20%; height: 33.34%; padding: 1.5%; }
 .demo s { position: absolute; width: 4.4%; aspect-ratio: 1; margin: calc(10% - 2.2%); border-radius: 50%; background: var(--ink); opacity: 0; }
 .demo s.on { opacity: .85; transition: opacity .25s; }
-.pitch { padding: 18px 16px 20px; }
-.pitch p { margin-top: 6px; font-size: 18px; max-width: 34ch; }
+.pitch { padding: 16px 16px 20px; font-size: 18px; max-width: 42ch; text-wrap: pretty; }
+/* Záložky sedí přímo na ukázce, vybraná s ní splývá */
+.modes { display: flex; gap: 6px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.modes button { flex: none; min-height: 46px; padding: 6px 16px; border-radius: 12px 12px 0 0; background: var(--deep); font-weight: 700; font-size: 18px; }
+.modes button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.modes button:focus-visible { outline-offset: -4px; }
+
+/* Láva a mizející okraj */
+.lava { background: radial-gradient(circle at 12% 22%, #ff8a3c 0 5%, #0000 5.5%), radial-gradient(circle at 81% 9%, #ff8a3c 0 3.5%, #0000 4%), radial-gradient(circle at 92% 70%, #ff8a3c 0 6%, #0000 6.5%), radial-gradient(circle at 30% 93%, #ff8a3c 0 4%, #0000 4.5%), radial-gradient(circle at 8% 66%, #ff8a3c 0 2.5%, #0000 3%), radial-gradient(circle at 60% 88%, #ff8a3c 0 2%, #0000 2.5%), var(--lava); }
+.warn::before { content: ''; position: absolute; inset: 0; background: var(--lava); opacity: .15; animation: warn 1.1s ease-in-out infinite alternate; }
+@keyframes warn { to { opacity: .72; } }
+.gone { opacity: 0; }
+.shrink { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.shrink figure { margin: 0; text-align: center; font-weight: 700; font-size: 15px; } .shrink svg { display: block; width: 100%; border-radius: 8px; margin-bottom: 6px; }
 .join { background: var(--deep); border-radius: 12px; padding: 12px 14px 14px; }
 .join label { font-weight: 600; }
 .join div { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; }
@@ -76,6 +88,7 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 
 .top { display: flex; align-items: center; gap: 4px; padding: 4px 6px; min-height: 52px; }
 .top h2 { flex: 1; font-size: 22px; }
+.top h2 small { display: block; font-size: 15px; font-weight: 500; line-height: 1.2; } .top h2 .soon { color: var(--yellow); font-weight: 700; }
 .icon { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; font-weight: 800; border-radius: 50%; }
 .icon svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -102,7 +115,9 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 .sq.sel { background: var(--yellow) !important; }
 .sq.check { background: var(--red) !important; }
 .sq:focus-visible { outline-offset: -4px; outline-color: var(--ink); z-index: 1; }
-.sq em { position: absolute; font-style: normal; font-size: 11px; font-weight: 700; line-height: 1; color: var(--ink); opacity: .75; pointer-events: none; }
+.sq em { position: absolute; font-style: normal; font-size: 11px; font-weight: 700; line-height: 1; color: var(--ink); opacity: .75; pointer-events: none; display: none; }
+.sq .e0, [data-ring="1"] .e1, [data-ring="2"] .e2 { display: block; }
+.sq.ready { box-shadow: inset 0 0 0 calc(var(--board) / 100) var(--yellow); }
 .sq em.r { left: 3px; top: 3px; } .sq em.f { right: 3px; bottom: 3px; }
 .sq.to::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: var(--ink); opacity: .55; }
 .sq.hit::after { content: ''; position: absolute; inset: 4%; border-radius: 50%; border: calc(var(--board) / 100) solid var(--ink); opacity: .55; }
@@ -140,19 +155,17 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .promo button { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; }
 
-@media (max-height: 640px) { h1 { font-size: 36px; } #home h1 { padding: 14px 16px 10px; } .pitch { padding: 12px 16px; } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (max-height: 640px) { h1 { font-size: 36px; } #home h1 { padding: 14px 16px 10px; } .pitch { padding: 12px 16px; } .modes button { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .warn::before { opacity: .5; } *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 
 <main id="home" class="screen" hidden>
   <h1>Chess Remix</h1>
-  <button id="demo" class="demo" aria-label="Demo: a knight jumps onto a rook and they merge into a chancellor. Play again."></button>
-  <section class="pitch">
-    <h2>Fusion</h2>
-    <p>Move one of your pieces onto another. They merge into one that moves like both.</p>
-  </section>
+  <div id="modes" class="modes" role="group" aria-label="Choose a game"></div>
+  <button id="demo" class="demo"></button>
+  <p id="pitch" class="pitch"></p>
   <nav class="stack">
     <button id="resume" class="btn main" hidden>Resume game</button>
     <button id="invite" class="btn main">Invite a friend</button>
@@ -174,7 +187,7 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 </main>
 
 <main id="game" class="screen" hidden>
-  <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Fusion</h2><button id="sound" class="icon" aria-label="Sound"></button><button class="icon" data-rules aria-label="Rules">?</button></header>
+  <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mode"></h2><button id="sound" class="icon" aria-label="Sound"></button><button class="icon" data-rules aria-label="Rules">?</button></header>
   <div id="barTop" class="bar"></div>
   <div id="board" class="board"><div id="squares" role="group" aria-label="Chessboard"></div><div id="layer" class="layer"></div><div id="ask" class="ask" hidden></div></div>
   <div id="barBottom" class="bar"></div>
@@ -199,6 +212,8 @@ const Engine = (() => {
   const VARIANTS = {
     classic: { fuse: false },
     fusion: { fuse: true },
+    // Okraj padá po 13. a 26. kole (ply = počet odehraných půltahů), posledních `warn` půltahů předem bliká.
+    vanish: { falls: [26, 52], warn: 6 },
   };
 
   // Spojit jde jen to, co figurce opravdu přidá nový pohyb (dáma + věž by bylo k ničemu).
@@ -226,19 +241,28 @@ const Engine = (() => {
         else board[(7 - i) * 8 + f++] = (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase();
       }
     });
-    return { variant, board, turn, castle: castle === '-' ? '' : castle, ep: ep === '-' ? -1 : parse(ep), half: +half || 0 };
+    return { variant, board, turn, castle: castle === '-' ? '' : castle, ep: ep === '-' ? -1 : parse(ep), half: +half || 0, ply: 0, ring: 0 };
   }
 
   const initial = variant => fromFen(START, variant);
 
+  // ring = kolik okrajů už spadlo; hraje se na polích s oběma souřadnicemi ring až 7 - ring.
+  const alive = (sq, ring) => Math.min(sq & 7, sq >> 3) >= ring && Math.max(sq & 7, sq >> 3) <= 7 - ring;
+  const onEdge = (sq, ring) => alive(sq, ring) && !alive(sq, ring + 1);
+  /** Kolik půltahů zbývá do pádu okraje; Infinity, když už nic nespadne. */
+  function untilFall(st) {
+    const falls = VARIANTS[st.variant].falls;
+    return falls && st.ring < falls.length ? falls[st.ring] - st.ply : Infinity;
+  }
+
   /** Zavolá cb(pole) pro každé pole, které figurka z `from` napadá (včetně prvního obsazeného). */
-  function eachAttack(board, from, cb) {
-    const p = board[from], f0 = from & 7, r0 = from >> 3;
+  function eachAttack(board, from, ring, cb) {
+    const p = board[from], f0 = from & 7, r0 = from >> 3, lo = ring, hi = 7 - ring;
     for (let i = 1; i < p.length; i++) {
       const k = p[i];
       if (SLIDES[k]) {
         for (const [df, dr] of SLIDES[k]) {
-          for (let f = f0 + df, r = r0 + dr; f >= 0 && f < 8 && r >= 0 && r < 8; f += df, r += dr) {
+          for (let f = f0 + df, r = r0 + dr; f >= lo && f <= hi && r >= lo && r <= hi; f += df, r += dr) {
             const to = r * 8 + f;
             cb(to);
             if (board[to]) break;
@@ -249,21 +273,25 @@ const Engine = (() => {
         const steps = k === 'N' ? JUMPS : k === 'K' ? ALL : [[1, dy], [-1, dy]];
         for (const [df, dr] of steps) {
           const f = f0 + df, r = r0 + dr;
-          if (f >= 0 && f < 8 && r >= 0 && r < 8) cb(r * 8 + f);
+          if (f >= lo && f <= hi && r >= lo && r <= hi) cb(r * 8 + f);
         }
       }
     }
   }
 
-  function attacked(board, sq, by) {
+  function attacked(board, sq, by, ring = 0) {
     let hit = false;
     for (let s = 0; s < 64 && !hit; s++) {
-      if (board[s] && board[s][0] === by) eachAttack(board, s, to => { if (to === sq) hit = true; });
+      if (board[s] && board[s][0] === by) eachAttack(board, s, ring, to => { if (to === sq) hit = true; });
     }
     return hit;
   }
 
-  const inCheck = (st, color = st.turn) => attacked(st.board, st.board.indexOf(color + 'K'), other(color));
+  /** Stojí král na okraji, který spadne dřív, než bude jeho barva příště na tahu? */
+  const doomed = (st, color = st.turn) =>
+    untilFall(st) <= (st.turn === color ? 2 : 1) && onEdge(st.board.indexOf(color + 'K'), st.ring);
+  const inCheck = (st, color = st.turn) =>
+    attacked(st.board, st.board.indexOf(color + 'K'), other(color), st.ring) || doomed(st, color);
 
   function pseudo(st) {
     const { board, turn } = st, rules = VARIANTS[st.variant], out = [];
@@ -271,7 +299,7 @@ const Engine = (() => {
       const p = board[from];
       if (!p || p[0] !== turn) continue;
       if (p[1] === 'P') { pawnMoves(st, from, out); continue; }
-      eachAttack(board, from, to => {
+      eachAttack(board, from, st.ring, to => {
         const q = board[to];
         if (!q || q[0] !== turn) out.push({ from, to });
         else if (rules.fuse && fusionOf(p, q)) out.push({ from, to, fuse: true });
@@ -283,7 +311,11 @@ const Engine = (() => {
 
   function pawnMoves(st, from, out) {
     const { board, turn, ep } = st;
-    const dir = turn === 'w' ? 8 : -8, home = turn === 'w' ? 1 : 6, last = turn === 'w' ? 7 : 0;
+    const dir = turn === 'w' ? 8 : -8, home = turn === 'w' ? 1 : 6, last = turn === 'w' ? 7 - st.ring : st.ring;
+    if (from >> 3 === last) { // poslední řada se po pádu okraje posunula až k pěšci: promění se na místě
+      for (const promo of 'QRBN') out.push({ from, to: from, promo, stand: true });
+      return;
+    }
     const add = (to, extra) => {
       if (to >> 3 === last) for (const promo of 'QRBN') out.push({ from, to, promo, ...extra });
       else out.push({ from, to, ...extra });
@@ -292,7 +324,7 @@ const Engine = (() => {
       add(from + dir);
       if (from >> 3 === home && !board[from + 2 * dir]) out.push({ from, to: from + 2 * dir, double: true });
     }
-    eachAttack(board, from, to => {
+    eachAttack(board, from, st.ring, to => {
       if (board[to] && board[to][0] !== turn) add(to);
       else if (to === ep && !board[to]) out.push({ from, to, ep: true });
     });
@@ -313,7 +345,8 @@ const Engine = (() => {
 
   const CORNERS = { 0: 'Q', 7: 'K', 56: 'q', 63: 'k', 4: 'KQ', 60: 'kq' };
 
-  function apply(st, m) {
+  /** Samotný tah, ještě bez pádu okraje. */
+  function step(st, m) {
     const board = st.board.slice(), p = board[m.from], q = board[m.to];
     board[m.from] = null;
     board[m.to] = m.fuse ? p[0] + fusionOf(p, q) : m.promo ? p[0] + m.promo : p;
@@ -326,15 +359,25 @@ const Engine = (() => {
       variant: st.variant, board, turn: other(st.turn), castle,
       ep: m.double ? (m.from + m.to) / 2 : -1,
       half: p[1] === 'P' || q ? 0 : st.half + 1, // braní, fúze i tah pěšcem se nedají vrátit
+      ply: st.ply + 1, ring: st.ring,
     };
   }
+  /** Když došel čas, okraj spadne i se vším, co na něm stojí. */
+  function settle(st) {
+    if (untilFall(st) > 0) return st;
+    const ring = st.ring + 1, board = st.board.map((p, sq) => (alive(sq, ring) ? p : null));
+    const pawn = st.ep + (st.turn === 'w' ? -8 : 8);
+    return { ...st, board, ring, castle: '', half: 0, ep: st.ep >= 0 && board[pawn] ? st.ep : -1 };
+  }
+  const apply = (st, m) => settle(step(st, m));
 
-  const legal = st => pseudo(st).filter(m => !inCheck(apply(st, m), st.turn));
+  const legal = st => pseudo(st).filter(m => !inCheck(step(st, m), st.turn)); // na šach se odpovídá ještě před pádem okraje
   const moveStr = m => name(m.from) + name(m.to) + (m.promo ? m.promo.toLowerCase() : '');
 
   function key(st) {
     const epLive = st.ep >= 0 && legal(st).some(m => m.ep);
-    return st.board.map(p => p || '.').join('') + st.turn + st.castle + (epLive ? st.ep : '');
+    return st.board.map(p => p || '.').join('') + st.turn + st.castle + (epLive ? st.ep : '')
+      + (untilFall(st) < Infinity ? '@' + st.ply : ''); // dokud běží odpočet, stejná pozice není stejná
   }
 
   function bareKings(board) {
@@ -359,7 +402,7 @@ const Engine = (() => {
       this.check = inCheck(st);
       const last = this.keys[this.keys.length - 1];
       this.over = null; // {winner: 'w'|'b'|null, why}
-      if (!this.legal.length) this.over = this.check ? { winner: other(st.turn), why: 'mate' } : { winner: null, why: 'stalemate' };
+      if (!this.legal.length) this.over = this.check ? { winner: other(st.turn), why: attacked(st.board, st.board.indexOf(st.turn + 'K'), other(st.turn), st.ring) ? 'mate' : 'lava' } : { winner: null, why: 'stalemate' };
       else if (bareKings(st.board)) this.over = { winner: null, why: 'material' };
       else if (this.keys.filter(k => k === last).length >= 3) this.over = { winner: null, why: 'repetition' };
       else if (st.half >= 100) this.over = { winner: null, why: 'fifty' };
@@ -371,11 +414,13 @@ const Engine = (() => {
       if (!m) return null;
       const st = this.state;
       const capturedAt = m.ep ? m.to + (st.turn === 'w' ? -8 : 8) : m.to;
-      const next = apply(st, m);
+      const before = step(st, m), next = settle(before);
       this.log.push({
         move: m, piece: st.board[m.from], target: st.board[m.to],
-        captured: m.fuse ? null : st.board[capturedAt], capturedAt,
+        captured: m.fuse || m.stand ? null : st.board[capturedAt], capturedAt,
         fused: m.fuse ? next.board[m.to] : null,
+        fell: next.ring > st.ring, // spadl s tímhle tahem okraj?
+        fallen: before.board.flatMap((p, sq) => (p && !next.board[sq] ? [[sq, p]] : [])),
       });
       this.moves.push(str);
       this.states.push(next);
@@ -391,7 +436,7 @@ const Engine = (() => {
     }
   }
 
-  return { VARIANTS, Game, initial, fromFen, legal, apply, inCheck, attacked, fusionOf, moveStr, name, parse, other };
+  return { VARIANTS, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -872,6 +917,68 @@ const Pieces = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = Pieces;
 
+// Jak se varianty představují hráči: jméno, ukázka na úvodu a pravidla. Co znamenají pro tahy, je v Engine.
+const Modes = (() => {
+  const P = Pieces, cap = s => s[0].toUpperCase() + s.slice(1);
+  const list = items => `<ul>${items.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  const recipe = (a, b, k) => `<div><span>${P.svg('w' + a)}</span><span>+</span><span>${P.svg('w' + b)}</span><span>=</span><span>${P.svg('w' + k)}</span><p>${cap(P.WORDS[k])}<small>${P.MOVES[k]}</small></p></div>`;
+  function miniBoard(ring, label) {
+    let cells = '';
+    for (let y = ring; y < 8 - ring; y++) for (let x = ring; x < 8 - ring; x++) cells += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="var(--${(x + y) % 2 ? 'dark' : 'light'})"/>`;
+    return `<figure><svg viewBox="0 0 8 8" aria-hidden="true"><rect width="8" height="8" fill="var(--lava)"/>${cells}</svg><figcaption>${label}</figcaption></figure>`;
+  }
+
+  return {
+    fusion: {
+      name: 'Fusion',
+      pitch: 'Move one of your pieces onto another. They merge into one that moves like both.',
+      share: 'Play Fusion with me, chess where pieces merge:',
+      demoLabel: 'Demo: a knight jumps onto a rook and they merge into a chancellor. Play again.',
+      async demo(s) {
+        const rook = s.piece('wR', 2, 1), knight = s.piece('wN', 0, 2);
+        if (!await s.wait(900)) return;
+        s.hop(knight, 2, -1, 520);
+        if (!await s.wait(520)) return;
+        knight.remove(); s.swap(rook, 'wRN');
+        if (!await s.wait(420)) return;
+        for (let y = 0; y < 3; y++) for (let x = 0; x < 5; x++) {
+          const dx = Math.abs(x - 2), dy = Math.abs(y - 1);
+          if ((dx || dy) && (!dx || !dy || dx * dy === 2)) s.dot(x, y);
+        }
+      },
+      rules: () => `<p>Normal chess rules apply and checkmate wins. You can also move one of your pieces onto another to merge them. That uses your whole turn.</p>
+        <h3>What can merge</h3>
+        <div class="recipes">${recipe('N', 'R', 'RN')}${recipe('N', 'B', 'BN')}${recipe('N', 'Q', 'QN')}${recipe('R', 'B', 'RB')}</div>
+        <h3>Watch out</h3>
+        ${list(['If your opponent captures a merged piece, you lose both.', 'A merged piece can’t split or merge again.', 'Kings and pawns can’t merge.',
+          'A queen can’t merge with a rook or a bishop, because it would gain nothing new.', 'A rook that has merged can’t castle.'])}`,
+    },
+    vanish: {
+      name: 'Vanishing Board',
+      pitch: 'The edge of the board falls into lava with everything on it. Get your king inside in time.',
+      share: 'Play Vanishing Board with me, chess where the board falls into lava:',
+      demoLabel: 'Demo: the edge of the board blinks, the king steps inside and the edge falls into lava. Play again.',
+      async demo(s) {
+        const king = s.piece('wK', 2, 2), lost = [s.piece('bR', 4, 0), s.piece('bN', 0, 1), s.piece('wP', 3, 0)];
+        const edge = s.cells.filter(c => c.x === 0 || c.x === 4 || c.y !== 1);
+        if (!await s.wait(600)) return;
+        edge.forEach(c => c.el.classList.add('warn'));
+        if (!await s.wait(1300)) return;
+        s.hop(king, 0, -1, 360);
+        if (!await s.wait(700)) return;
+        s.sink(edge, lost);
+      },
+      rules: () => `<p>Normal chess rules apply and checkmate wins. But the board keeps getting smaller.</p>
+        <div class="shrink">${miniBoard(0, 'Start')}${miniBoard(1, 'After round 13')}${miniBoard(2, 'After round 26')}</div>
+        <h3>How the edge falls</h3>
+        ${list(['The edge blinks for 3 rounds, then falls into lava with every piece on it.', 'A round is one move by White and one by Black.', 'The last 4×4 squares stay until the end.'])}
+        <h3>Watch out</h3>
+        ${list(['Your king can’t be on the edge when it falls. Your last move before that has to take it inside. If it can’t get there, you lose.',
+          'Castling leaves your king on the edge.', 'When the edge falls, the last row moves closer. If your pawn is already on it, tap the pawn to promote it. That uses your turn.'])}`,
+    },
+  };
+})();
+
 // Obrazovky a ovládání. Hra sama je v Engine, online stav v Room, spojení v Net.
 (() => {
   const E = Engine, P = Pieces, $ = id => document.getElementById(id);
@@ -905,6 +1012,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
       move() { tone(320, 140, 0, 0.09, 0.35); },
       take() { tone(420, 90, 0, 0.12, 0.4); tone(180, 70, 0.05, 0.14, 0.35); },
       fuse() { tone(220, 440, 0, 0.2, 0.22); tone(660, 440, 0, 0.2, 0.22); tone(880, 880, 0.2, 0.35, 0.2, 'sine'); },
+      fall() { tone(170, 38, 0.26, 0.9, 0.5, 'sawtooth'); tone(90, 30, 0.3, 1.1, 0.4); },
       check() { tone(740, 740, 0.08, 0.1, 0.2); tone(980, 980, 0.2, 0.16, 0.2); },
       end() { [392, 523, 659].forEach((f, i) => tone(f, f, 0.15 + i * 0.13, 0.4, 0.2)); },
     };
@@ -914,6 +1022,8 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   let room = null, net = null; // online
   let local = null;            // dva na jednom telefonu
   let sel = null, shown = null, wasOver = false;
+
+  let mode = Modes[store.get('mode')] ? store.get('mode') : 'fusion'; // varianta vybraná na úvodní obrazovce
 
   const game = () => (room ? room.game : local);
   const result = () => (room ? room.result : local && local.over);
@@ -943,7 +1053,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     leave(); local = null; sel = null; setHash(null);
     const old = savedRoom();
     $('resume').hidden = !old;
-    $('resume').textContent = old && !old.ready && old.role === 'h' ? 'Back to your invite' : 'Resume game';
+    $('resume').textContent = old && !old.ready && old.role === 'h' ? 'Back to your invite' : 'Resume ' + (old && old.variant ? Modes[old.variant].name : 'game');
     $('invite').classList.toggle('main', !old);
     document.title = 'Chess Remix';
     show('home');
@@ -984,7 +1094,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     body.innerHTML = `<div class="code">${pretty(room.code)}</div>
       ${onWeb() ? '<button class="btn main" id="share"></button>' : ''}
       <p>${onWeb() ? 'Send the link or tell your friend the code.' : 'This copy runs only on this computer, so a link would not work for your friend. The code works for anyone who has the game open.'}
-      The game starts as soon as they join. Colors are random.</p>
+      You’re playing ${Modes[room.variant].name}. The game starts as soon as they join. Colors are random.</p>
       ${net.connected ? '' : '<p>Connecting. You need to be online.</p>'}`;
     const b = $('share');
     if (!b) return;
@@ -992,7 +1102,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     b.onclick = async () => {
       const url = link();
       if (navigator.share) {
-        try { await navigator.share({ title: 'Chess Remix', text: 'Play Fusion with me, chess where pieces merge:', url }); return; }
+        try { await navigator.share({ title: 'Chess Remix', text: Modes[room.variant].share, url }); return; }
         catch (e) { if (e.name === 'AbortError') return; }
       }
       b.textContent = (await copy(url)) ? 'Link copied' : 'Copying failed, share the code';
@@ -1014,7 +1124,8 @@ if (typeof module !== 'undefined') module.exports = Pieces;
       b.dataset.sq = sq;
       cells[sq] = b;
       b.base = 'sq' + (((sq & 7) + (sq >> 3)) % 2 ? '' : ' d');
-      b.innerHTML = (x === 0 ? `<em class="r">${(sq >> 3) + 1}</em>` : '') + (y === 7 ? `<em class="f">${'abcdefgh'[sq & 7]}</em>` : '');
+      // Popisky má připravené i vnitřní pole: ukážou se, až se k nim okraj posune (viz data-ring v CSS).
+      b.innerHTML = (x < 3 ? `<em class="r e${x}">${(sq >> 3) + 1}</em>` : '') + (y > 4 ? `<em class="f e${7 - y}">${'abcdefgh'[sq & 7]}</em>` : '');
       box.append(b);
     }
   }
@@ -1033,22 +1144,46 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     el.animate([{ transform: place(from) }, { transform: place(to) }], { duration: 190, easing: 'cubic-bezier(.3,.7,.3,1)' });
     if (done) setTimeout(done, 190);
   }
+  const pop = el => { if (!calm) el.firstChild.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1.35)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); };
+  const SINK = [{ transform: 'none', opacity: 1 }, { transform: 'scale(.92) rotate(-3deg)', opacity: 1, offset: 0.25 }, { transform: 'scale(.25) rotate(28deg)', opacity: 0 }];
+  /** Pole `els` se jedno po druhém propadnou; `riders` jsou figurky, které padají s nimi. */
+  function sink(els, start, riders = []) {
+    els.forEach((el, i) => {
+      const timing = { duration: 430, delay: start + i * 24, easing: 'ease-in', fill: 'backwards' };
+      el.animate?.(SINK, timing);
+      const rider = riders[i];
+      if (!rider) return;
+      rider.firstChild.animate?.(SINK, { ...timing, fill: 'both' });
+      setTimeout(() => rider.remove(), timing.delay + timing.duration);
+    });
+  }
+  /** Pole okraje v pořadí dokola, ať padají jako domino. */
+  const around = (sqs, x, y) => sqs.sort((a, b) => Math.atan2(y(a), x(a)) - Math.atan2(y(b), x(b)));
+
   /** Přehraje poslední tah na už překreslené šachovnici. */
   function animateLast(entry, dropped) {
     const { move, piece, target, captured, capturedAt, fused } = entry, el = pieceAt(move.to);
     const from = dropped ? move.to : move.from;
+    if (entry.fell && !calm && !document.hidden) {
+      const edge = around(cells.map((_, sq) => sq).filter(sq => E.onEdge(sq, game().state.ring - 1)), s => xy(s)[0] - 3.5, s => xy(s)[1] - 3.5);
+      const riders = new Map(entry.fallen.map(([sq, code]) => [sq, addPiece(sq, code)]));
+      sink(edge.map(sq => cells[sq]), 260, edge.map(sq => riders.get(sq)));
+    }
+    const mover = el || pieceAt(move.to); // mohla spadnout hned po svém tahu
+    if (!mover) return;
+    if (move.stand) { pop(mover); return; }
     if (fused) {
       const ghost = addPiece(move.to, target, true);
       el.innerHTML = P.svg(piece); el.style.zIndex = 2;
       slide(el, from, move.to, () => {
         ghost.remove(); el.innerHTML = P.svg(fused); el.style.zIndex = '';
-        if (!calm) el.firstChild.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1.35)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
+        pop(el);
       });
       return;
     }
     if (dropped) return;
     const ghost = captured ? addPiece(capturedAt, captured, true) : null;
-    slide(el, from, move.to, () => ghost?.remove());
+    slide(mover, from, move.to, () => ghost?.remove());
     if (move.castle) slide(pieceAt(move.castle[1]), move.castle[0], move.castle[1]);
   }
 
@@ -1069,6 +1204,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
       if (step) {
         const last = g.log[ply - 1];
         animateLast(last, dropped);
+        if (last.fell) sound.fall();
         last.fused ? sound.fuse() : last.captured ? sound.take() : sound.move();
         if (g.check && !g.over) sound.check();
         if (room && st.turn === room.color) navigator.vibrate?.(30);
@@ -1080,22 +1216,37 @@ if (typeof module !== 'undefined') module.exports = Pieces;
       wasOver = !!res;
       if (res && live) sound.end();
     }
-    paintSquares(); paintBars(res); paintNote(res); paintActions(res);
+    paintMode(res); paintSquares(); paintBars(res); paintNote(res); paintActions(res);
     document.title = room && room.myTurn ? 'Your move – Chess Remix' : 'Chess Remix';
   }
 
+  function paintMode(res) {
+    const g = game(), st = g.state, falls = E.VARIANTS[g.variant].falls, left = E.untilFall(st);
+    const soon = falls && !res && left <= E.VARIANTS[g.variant].warn, rounds = Math.ceil(left / 2);
+    const sub = !falls || res ? '' : left === Infinity ? 'Nothing else will fall' : rounds === 1 ? 'Edge falls after this round' : `Edge falls in ${rounds} rounds`;
+    const html = Modes[g.variant].name + (sub ? `<small${soon ? ' class="soon"' : ''}>${sub}</small>` : '');
+    if ($('mode').last !== html) { $('mode').last = html; $('mode').innerHTML = html; }
+    $('board').classList.toggle('lava', !!falls);
+    $('board').dataset.ring = st.ring;
+  }
+
+  const standing = () => (canMove() ? game().legal.filter(m => m.stand) : []);
   const targets = () => (sel !== null && canMove() ? game().legal.filter(m => m.from === sel) : []);
   function paintSquares() {
     const g = game(), st = g.state, last = g.log[g.log.length - 1], ms = targets();
+    const warn = !result() && E.untilFall(st) <= E.VARIANTS[g.variant].warn, ready = standing();
     const king = g.check ? st.board.indexOf(st.turn + 'K') : -1;
     cells.forEach((b, sq) => {
-      const p = st.board[sq], m = ms.find(x => x.to === sq);
+      const p = st.board[sq], m = ms.find(x => x.to === sq && !x.stand), gone = !E.alive(sq, st.ring);
       let c = b.base;
       if (last && (last.move.from === sq || last.move.to === sq)) c += ' last';
       if (sq === king) c += ' check';
       if (sq === sel) c += ' sel';
+      if (gone) c += ' gone';
+      else if (warn && E.onEdge(sq, st.ring)) c += ' warn';
+      if (ready.some(x => x.from === sq)) c += ' ready';
       if (m) c += m.fuse ? ' merge' : p || m.ep ? ' hit' : ' to';
-      b.className = c;
+      b.className = c; b.disabled = gone;
       b.setAttribute('aria-label', E.name(sq) + (p ? ', ' + (p[0] === 'w' ? 'white ' : 'black ') + word(p) : '') + (m ? (m.fuse ? ', merge here' : ', can move here') : ''));
     });
   }
@@ -1133,7 +1284,8 @@ if (typeof module !== 'undefined') module.exports = Pieces;
       else if (canMove() && st.board[sel][0] === st.turn && !targets().length) t += ' It has no moves right now.';
     } else {
       const who = room ? (room.myTurn ? 'Your move.' : 'Opponent’s move.') : st.turn === 'w' ? 'White to move.' : 'Black to move.';
-      t = (g.check ? 'Check! ' : '') + who;
+      if (E.doomed(st)) t = room ? (room.myTurn ? 'Last chance: get your king off the edge!' : 'Your opponent’s king has to leave the edge now.') : (st.turn === 'w' ? 'White’s' : 'Black’s') + ' king has to leave the edge now.';
+      else t = (g.check ? 'Check! ' : '') + who + (standing().length ? ' Tap a pawn on the last row to promote it.' : '');
       if (room && room.drawOffered) t = 'Draw offer sent. ' + who;
     }
     $('note').textContent = t;
@@ -1141,7 +1293,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   }
 
   const WHY = {
-    mate: 'Checkmate.', stalemate: 'Stalemate, the player to move has no legal moves.', material: 'Not enough pieces left for checkmate.',
+    mate: 'Checkmate.', lava: 'The king fell into the lava.', stalemate: 'Stalemate, the player to move has no legal moves.', material: 'Not enough pieces left for checkmate.',
     repetition: 'The same position came up three times.', fifty: '50 moves without a capture, a merge or a pawn move.', agreed: 'Agreed by both players.',
   };
   function paintActions(res) {
@@ -1167,9 +1319,9 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     if (what === 'home') goHome();
     if (what === 'take') { room.takeOver(); push(); }
     if (what === 'draw') { room.offerDraw(); push(); }
-    if (what === 'again') { if (room) { room.rematch(); push(); } else startLocal(); }
+    if (what === 'again') { if (room) { room.rematch(); push(); } else startLocal(local.variant); }
     if (what === 'resign' && await confirmSheet('Resign this game?', 'Your opponent will win.', 'Resign')) { if (room && !room.result) { room.giveUp(); push(); } }
-    if (what === 'restart' && (!local.moves.length || await confirmSheet('Start over?', 'The current game will be lost.', 'Start over'))) startLocal();
+    if (what === 'restart' && (!local.moves.length || await confirmSheet('Start over?', 'The current game will be lost.', 'Start over'))) startLocal(local.variant);
   });
 
   /* ---------- Tahy ---------- */
@@ -1193,6 +1345,8 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     const p = game().state.board[sq], ms = targets().filter(m => m.to === sq);
     if (ms.length && ms[0].fuse) { askFuse(ms[0]); return; }
     if (ms.length) { commit(ms); return; }
+    const here = standing().filter(m => m.from === sq);
+    if (here.length) { commit(here); return; }
     sel = p && sq !== sel ? sq : null;
     render();
   }
@@ -1276,50 +1430,67 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   const promoSheet = c => openSheet('promo',
     `<h2>Promote your pawn to</h2><div class="promo">${['Q', 'R', 'B', 'N'].map(k => `<button data-v="${k}">${P.svg(c + k)}${cap(P.WORDS[k])}</button>`).join('')}</div>`);
   function rulesSheet() {
-    const row = (a, b, k) => `<div><span>${P.svg('w' + a)}</span><span>+</span><span>${P.svg('w' + b)}</span><span>=</span><span>${P.svg('w' + k)}</span><p>${cap(P.WORDS[k])}<small>${P.MOVES[k]}</small></p></div>`;
-    openSheet('rules', `<h2>How to play Fusion</h2>
-      <p>Normal chess rules apply and checkmate wins. You can also move one of your pieces onto another to merge them. That uses your whole turn.</p>
-      <h3>What can merge</h3>
-      <div class="recipes">${row('N', 'R', 'RN')}${row('N', 'B', 'BN')}${row('N', 'Q', 'QN')}${row('R', 'B', 'RB')}</div>
-      <h3>Watch out</h3>
-      <ul><li>If your opponent captures a merged piece, you lose both.</li><li>A merged piece can’t split or merge again.</li>
-      <li>Kings and pawns can’t merge.</li><li>A queen can’t merge with a rook or a bishop, because it would gain nothing new.</li><li>A rook that has merged can’t castle.</li></ul>
-      <div class="stack"><button class="btn main" data-v="">Got it</button></div>`);
+    const m = Modes[$('home').hidden && game() ? game().variant : mode];
+    openSheet('rules', `<h2>How to play ${m.name}</h2>${m.rules()}<div class="stack"><button class="btn main" data-v="">Got it</button></div>`);
   }
 
   /* ---------- Domů ---------- */
   let demoRun = 0;
-  async function playDemo() {
-    const run = ++demoRun, box = $('demo'), wait = ms => new Promise(r => setTimeout(r, calm ? 0 : ms));
-    const at = (x, y) => `left:${x * 20}%;top:${y * 33.333}%`;
-    let html = '';
-    for (let y = 0; y < 3; y++) for (let x = 0; x < 5; x++) html += `<i style="${at(x, y)};background:var(--${(x + y) % 2 ? 'dark' : 'light'})"></i>`;
+  function playDemo() {
+    const run = ++demoRun, box = $('demo'), m = Modes[mode];
+    const put = (tag, x, y, html = '') => {
+      const el = document.createElement(tag);
+      el.style.left = x * 20 + '%'; el.style.top = y * 33.333 + '%'; el.innerHTML = html;
+      box.append(el);
+      return el;
+    };
+    box.textContent = '';
+    box.className = 'demo' + (E.VARIANTS[mode].falls ? ' lava' : '');
+    box.setAttribute('aria-label', m.demoLabel);
+    const cells = [];
     for (let y = 0; y < 3; y++) for (let x = 0; x < 5; x++) {
-      const dx = Math.abs(x - 2), dy = Math.abs(y - 1);
-      if ((dx || dy) && (!dx || !dy || dx * dy === 2)) html += `<s style="${at(x, y)}"></s>`;
+      const el = put('i', x, y);
+      el.style.backgroundColor = `var(--${(x + y) % 2 ? 'dark' : 'light'})`;
+      cells.push({ x, y, el });
     }
-    box.innerHTML = html + `<b id="dr" style="${at(2, 1)}">${P.svg('wR')}</b><b id="dn" style="${at(0, 2)}">${P.svg('wN')}</b>`;
-    const [r, n] = [$('dr'), $('dn')];
-    await wait(900);
-    if (run !== demoRun) return;
-    if (!calm) n.animate([{ transform: 'none' }, { transform: 'translate(100%, -120%)', offset: 0.55 }, { transform: 'translate(200%, -100%)' }], { duration: 520, easing: 'ease-in-out', fill: 'forwards' });
-    await wait(520);
-    if (run !== demoRun) return;
-    n.remove(); r.innerHTML = P.svg('wRN');
-    if (!calm) r.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.3)', offset: 0.45 }, { transform: 'none' }], { duration: 420, easing: 'ease-out' });
-    await wait(420);
-    if (run === demoRun) box.querySelectorAll('s').forEach(s => s.classList.add('on'));
+    m.demo({
+      cells,
+      piece: (code, x, y) => Object.assign(put('b', x, y, P.svg(code)), { cell: [x, y] }),
+      dot: (x, y) => { const d = put('s', x, y); setTimeout(() => d.classList.add('on'), 30); },
+      /** Počká; false = ukázka mezitím začala znovu nebo se přepnula varianta. */
+      wait: ms => new Promise(ok => setTimeout(() => ok(run === demoRun), calm ? 0 : ms)),
+      hop(el, dx, dy, duration) {
+        const end = `translate(${dx * 100}%, ${dy * 100}%)`;
+        el.style.transform = end;
+        if (!calm) el.animate([{ transform: 'none' }, { transform: `translate(${dx * 50}%, ${dy * 50 - 65}%)`, offset: 0.5 }, { transform: end }], { duration, easing: 'ease-in-out' });
+      },
+      swap(el, code) { el.innerHTML = P.svg(code); pop(el); },
+      sink(edge, riders) {
+        const sorted = around([...edge], c => c.x - 2, c => c.y - 1);
+        sorted.forEach(c => { c.el.classList.remove('warn'); c.el.classList.add('gone'); });
+        const on = sorted.map(c => riders.find(p => p.cell[0] === c.x && p.cell[1] === c.y));
+        if (calm) riders.forEach(p => p.remove()); else sink(sorted.map(c => c.el), 0, on);
+      },
+    });
   }
+  function pickMode(id) {
+    mode = id; store.set('mode', id);
+    $('modes').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === id));
+    $('pitch').textContent = Modes[id].pitch;
+    if (!$('home').hidden) playDemo();
+  }
+  $('modes').innerHTML = Object.entries(Modes).map(([id, m]) => `<button data-mode="${id}">${m.name}</button>`).join('');
+  $('modes').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { pickMode(b.dataset.mode); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } };
 
-  function startLocal() { leave(); setHash(null); local = new E.Game('fusion'); shown = null; sel = null; wasOver = false; render(); }
+  function startLocal(variant) { leave(); setHash(null); local = new E.Game(variant); shown = null; sel = null; wasOver = false; render(); }
   function join(code) {
     const old = Room.State.load(store.get('room') || '');
     joinSince = Date.now();
     enter(old && old.code === code ? old : new Room.State({ code, role: 'g' }));
   }
-  $('invite').onclick = () => enter(new Room.State({ code: Room.newCode(), role: 'h', variant: 'fusion', first: crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'w' : 'b' }));
+  $('invite').onclick = () => enter(new Room.State({ code: Room.newCode(), role: 'h', variant: mode, first: crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? 'w' : 'b' }));
   $('resume').onclick = () => { const s = savedRoom(); if (s) { joinSince = Date.now(); enter(s); } };
-  $('hotseat').onclick = startLocal;
+  $('hotseat').onclick = () => startLocal(mode);
   $('demo').onclick = playDemo;
   $('joinForm').onsubmit = e => {
     e.preventDefault();
@@ -1349,7 +1520,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   setInterval(() => { if (room && !room.ready) render(); }, 3000);
   const hashCode = () => Room.cleanCode((location.hash.match(/game=([^&]+)/) || [])[1]);
 
-  paintSound();
+  paintSound(); pickMode(mode);
   const code = hashCode();
   if (code) join(code); else goHome();
 })();
