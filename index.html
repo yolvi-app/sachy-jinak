@@ -106,6 +106,16 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 .bar .taken { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
 .bar .taken span { width: 21px; height: 21px; margin-left: -4px; }
 
+/* Zásoba sebraných figurek: každý druh má pořád stejné místo */
+.bar.store { width: max(var(--board), min(100vw, 360px)); min-width: 0; padding: 4px 6px 4px 12px; gap: 8px; }
+.bar.store .who small { white-space: normal; }
+.hand { margin-left: auto; display: flex; gap: 4px; }
+.slot { position: relative; width: 44px; height: 44px; flex: none; padding: 2px; border-radius: 9px; background: var(--dark); touch-action: none; }
+.slot:disabled { cursor: default; } .slot.none { background: none; } .slot.none .piece { opacity: .28; }
+.slot.sel { background: var(--yellow); box-shadow: inset 0 0 0 3px var(--ink); }
+.slot b { position: absolute; right: -2px; bottom: -2px; min-width: 19px; padding: 2px 5px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 800; line-height: 15px; text-align: center; }
+@media (max-width: 350px) { .hand { gap: 2px; } .slot { width: 40px; } .bar.store { padding: 4px 4px 4px 8px; gap: 4px; } }
+
 /* Šachovnice */
 .board { position: relative; width: var(--board); height: var(--board); margin: 0 auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 #squares { display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); width: 100%; height: 100%; }
@@ -124,6 +134,7 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 .sq.merge { background: var(--green) !important; }
 .layer { position: absolute; inset: 0; pointer-events: none; }
 .layer div { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; padding: .55%; }
+.layer div i { position: absolute; right: 2%; bottom: 2%; width: 42%; height: 42%; padding: 2%; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); }
 .layer div.drag { z-index: 5; }
 .layer div.drag .piece { transform: scale(1.35) translateY(-22%); }
 
@@ -155,6 +166,8 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .promo button { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; }
 
+/* Tažená figurka u kraje displeje nesmí zvětšit stránku */
+@media (max-width: 600px) { #game { overflow: clip; } }
 @media (max-height: 640px) { h1 { font-size: 36px; } #home h1 { padding: 14px 16px 10px; } .pitch { padding: 12px 16px; } .modes button { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .warn::before { opacity: .5; } *, *::before { animation: none !important; transition: none !important; } }
 </style>
@@ -214,6 +227,8 @@ const Engine = (() => {
     fusion: { fuse: true },
     // Okraj padá po 13. a 26. kole (ply = počet odehraných půltahů), posledních `warn` půltahů předem bliká.
     vanish: { falls: [26, 52], warn: 6 },
+    // Sebraná figurka přejde k soupeři do zásoby a ten ji místo tahu postaví na prázdné pole.
+    recruit: { drops: true },
   };
 
   // Spojit jde jen to, co figurce opravdu přidá nový pohyb (dáma + věž by bylo k ničemu).
@@ -231,17 +246,27 @@ const Engine = (() => {
     return FUSIONS.has(k) ? k : null;
   }
 
+  const HAND = 'PNBRQ'; // pořadí v zásobě
+  const sorted = s => [...s].sort((a, b) => HAND.indexOf(a) - HAND.indexOf(b)).join('');
+
+  /** Verbování má navíc zásobu za šachovnicí, '...RNBQKBNR[QPp]', a vlnovku za figurkou, která vznikla z pěšce. */
   function fromFen(fen, variant = 'classic') {
-    const [rows, turn, castle, ep, half] = fen.split(' ');
-    const board = new Array(64).fill(null);
+    const [place, turn, castle, ep, half] = fen.split(' '), [rows, held = ''] = place.split(/[[\]]/);
+    const board = new Array(64).fill(null), made = [];
     rows.split('/').forEach((row, i) => {
       let f = 0;
       for (const ch of row) {
         if (ch >= '1' && ch <= '8') f += +ch;
+        else if (ch === '~') made.push((7 - i) * 8 + f - 1);
         else board[(7 - i) * 8 + f++] = (ch === ch.toUpperCase() ? 'w' : 'b') + ch.toUpperCase();
       }
     });
-    return { variant, board, turn, castle: castle === '-' ? '' : castle, ep: ep === '-' ? -1 : parse(ep), half: +half || 0, ply: 0, ring: 0 };
+    const st = { variant, board, turn, castle: castle === '-' ? '' : castle, ep: ep === '-' ? -1 : parse(ep), half: +half || 0, ply: 0, ring: 0 };
+    if (VARIANTS[variant].drops) {
+      st.hand = { w: sorted(held.replace(/[a-z]/g, '')), b: sorted(held.replace(/[A-Z]/g, '').toUpperCase()) };
+      st.made = made.sort((a, b) => a - b); // pole, kde stojí proměnění pěšci
+    }
+    return st;
   }
 
   const initial = variant => fromFen(START, variant);
@@ -306,6 +331,11 @@ const Engine = (() => {
       });
       if (p[1] === 'K') castling(st, from, out);
     }
+    if (rules.drops) {
+      for (const drop of new Set(st.hand[turn])) {
+        for (let to = 0; to < 64; to++) if (!board[to] && (drop !== 'P' || (to >= 8 && to < 56))) out.push({ to, drop });
+      }
+    }
     return out;
   }
 
@@ -345,12 +375,26 @@ const Engine = (() => {
 
   const CORNERS = { 0: 'Q', 7: 'K', 56: 'q', 63: 'k', 4: 'KQ', 60: 'kq' };
 
+  /** Pole, ze kterého tah bere (u braní mimochodem jiné než cíl). */
+  const takesAt = (st, m) => (m.ep ? m.to + (st.turn === 'w' ? -8 : 8) : m.to);
+  /** Kterou figurku získá do zásoby ten, kdo tah zahrál: proměněná se vrací jako pěšec. */
+  function joins(st, m) {
+    const at = takesAt(st, m), q = !m.drop && VARIANTS[st.variant].drops && st.board[at];
+    return q ? (st.made.includes(at) ? 'P' : q[1]) : '';
+  }
+  function supply(st, m) {
+    const t = st.turn, made = new Set(st.made), mine = m.drop ? st.hand[t].replace(m.drop, '') : st.hand[t] + joins(st, m);
+    made.delete(takesAt(st, m));
+    if (made.delete(m.from) || m.promo) made.add(m.to);
+    return { hand: { ...st.hand, [t]: sorted(mine) }, made: [...made].sort((a, b) => a - b) };
+  }
+
   /** Samotný tah, ještě bez pádu okraje. */
   function step(st, m) {
-    const board = st.board.slice(), p = board[m.from], q = board[m.to];
-    board[m.from] = null;
+    const board = st.board.slice(), p = m.drop ? st.turn + m.drop : board[m.from], q = board[m.to];
+    if (!m.drop) board[m.from] = null;
     board[m.to] = m.fuse ? p[0] + fusionOf(p, q) : m.promo ? p[0] + m.promo : p;
-    if (m.ep) board[m.to + (st.turn === 'w' ? -8 : 8)] = null;
+    if (m.ep) board[takesAt(st, m)] = null;
     if (m.castle) { board[m.castle[1]] = board[m.castle[0]]; board[m.castle[0]] = null; }
     // Jakmile se cokoli stane v rohu nebo s králem (i fúze věže), rošáda na té straně končí.
     let castle = st.castle;
@@ -358,8 +402,9 @@ const Engine = (() => {
     return {
       variant: st.variant, board, turn: other(st.turn), castle,
       ep: m.double ? (m.from + m.to) / 2 : -1,
-      half: p[1] === 'P' || q ? 0 : st.half + 1, // braní, fúze i tah pěšcem se nedají vrátit
+      half: p[1] === 'P' || q || m.drop ? 0 : st.half + 1, // braní, fúze, stavění i tah pěšcem se nedají vrátit
       ply: st.ply + 1, ring: st.ring,
+      ...(VARIANTS[st.variant].drops && supply(st, m)),
     };
   }
   /** Když došel čas, okraj spadne i se vším, co na něm stojí. */
@@ -372,12 +417,13 @@ const Engine = (() => {
   const apply = (st, m) => settle(step(st, m));
 
   const legal = st => pseudo(st).filter(m => !inCheck(step(st, m), st.turn)); // na šach se odpovídá ještě před pádem okraje
-  const moveStr = m => name(m.from) + name(m.to) + (m.promo ? m.promo.toLowerCase() : '');
+  const moveStr = m => (m.drop ? m.drop + '@' : name(m.from)) + name(m.to) + (m.promo ? m.promo.toLowerCase() : '');
 
   function key(st) {
     const epLive = st.ep >= 0 && legal(st).some(m => m.ep);
     return st.board.map(p => p || '.').join('') + st.turn + st.castle + (epLive ? st.ep : '')
-      + (untilFall(st) < Infinity ? '@' + st.ply : ''); // dokud běží odpočet, stejná pozice není stejná
+      + (untilFall(st) < Infinity ? '@' + st.ply : '') // dokud běží odpočet, stejná pozice není stejná
+      + (st.hand ? [st.hand.w, st.hand.b, ...st.made].join() : '');
   }
 
   function bareKings(board) {
@@ -403,22 +449,23 @@ const Engine = (() => {
       const last = this.keys[this.keys.length - 1];
       this.over = null; // {winner: 'w'|'b'|null, why}
       if (!this.legal.length) this.over = this.check ? { winner: other(st.turn), why: attacked(st.board, st.board.indexOf(st.turn + 'K'), other(st.turn), st.ring) ? 'mate' : 'lava' } : { winner: null, why: 'stalemate' };
-      else if (bareKings(st.board)) this.over = { winner: null, why: 'material' };
+      else if (!st.hand && bareKings(st.board)) this.over = { winner: null, why: 'material' };
       else if (this.keys.filter(k => k === last).length >= 3) this.over = { winner: null, why: 'repetition' };
       else if (st.half >= 100) this.over = { winner: null, why: 'fifty' };
     }
-    /** Zahraje tah zapsaný jako 'e2e4' / 'e7e8q'. Nelegální tah vrátí null a nic nezmění. */
+    /** Zahraje tah zapsaný jako 'e2e4' / 'e7e8q' / 'N@f3'. Nelegální tah vrátí null a nic nezmění. */
     play(str) {
       if (this.over) return null;
       const m = this.legal.find(x => moveStr(x) === str);
       if (!m) return null;
       const st = this.state;
-      const capturedAt = m.ep ? m.to + (st.turn === 'w' ? -8 : 8) : m.to;
+      const capturedAt = takesAt(st, m), gain = joins(st, m);
       const before = step(st, m), next = settle(before);
       this.log.push({
-        move: m, piece: st.board[m.from], target: st.board[m.to],
+        move: m, piece: m.drop ? st.turn + m.drop : st.board[m.from], target: st.board[m.to],
         captured: m.fuse || m.stand ? null : st.board[capturedAt], capturedAt,
         fused: m.fuse ? next.board[m.to] : null,
+        joins: gain ? st.turn + gain : null, // co z braní přibylo do zásoby
         fell: next.ring > st.ring, // spadl s tímhle tahem okraj?
         fallen: before.board.flatMap((p, sq) => (p && !next.board[sq] ? [[sq, p]] : [])),
       });
@@ -436,7 +483,7 @@ const Engine = (() => {
     }
   }
 
-  return { VARIANTS, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
+  return { VARIANTS, HAND, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -933,6 +980,7 @@ const Modes = (() => {
       name: 'Fusion',
       pitch: 'Move one of your pieces onto another. They merge into one that moves like both.',
       share: 'Play Fusion with me, chess where pieces merge:',
+      quiet: 'a capture, a merge or a pawn move',
       demoLabel: 'Demo: a knight jumps onto a rook and they merge into a chancellor. Play again.',
       async demo(s) {
         const rook = s.piece('wR', 2, 1), knight = s.piece('wN', 0, 2);
@@ -957,6 +1005,7 @@ const Modes = (() => {
       name: 'Vanishing Board',
       pitch: 'The edge of the board falls into lava with everything on it. Get your king inside in time.',
       share: 'Play Vanishing Board with me, chess where the board falls into lava:',
+      quiet: 'a capture or a pawn move',
       demoLabel: 'Demo: the edge of the board blinks, the king steps inside and the edge falls into lava. Play again.',
       async demo(s) {
         const king = s.piece('wK', 2, 2), lost = [s.piece('bR', 4, 0), s.piece('bN', 0, 1), s.piece('wP', 3, 0)];
@@ -975,6 +1024,31 @@ const Modes = (() => {
         <h3>Watch out</h3>
         ${list(['Your king can’t be on the edge when it falls. Your last move before that has to take it inside. If it can’t get there, you lose.',
           'Castling leaves your king on the edge.', 'When the edge falls, the last row moves closer. If your pawn is already on it, tap the pawn to promote it. That uses your turn.'])}`,
+    },
+    recruit: {
+      name: 'Recruit',
+      pitch: 'Pieces you capture join your side. Place them on the board when you need them.',
+      share: 'Play Recruit with me, chess where captured pieces switch sides:',
+      quiet: 'a capture, a placed piece or a pawn move',
+      demoLabel: 'Demo: a white knight captures a black rook. The rook turns white, lands on an empty square and gives check. Play again.',
+      async demo(s) {
+        const king = s.piece('bK', 4, 0), rook = s.piece('bR', 3, 1), knight = s.piece('wN', 1, 2);
+        s.piece('bP', 4, 1);
+        if (!await s.wait(900)) return;
+        s.hop(knight, 2, -1, 480);
+        if (!await s.wait(480)) return;
+        s.swap(rook, 'wR'); s.hop(rook, -1, 1, 420);
+        if (!await s.wait(1000)) return;
+        s.hop(rook, -2, -2, 560);
+        if (!await s.wait(560)) return;
+        s.pop(rook); s.alarm(king);
+      },
+      rules: () => `<p>Normal chess rules apply and checkmate wins. But captured pieces come back.</p>
+        <h3>How recruiting works</h3>
+        ${list(['A piece you capture changes to your color and waits next to your name.', 'On your turn you can place one waiting piece on any empty square instead of making a move.', 'A placed piece can block a check, give check or even checkmate right away.'])}
+        <h3>Watch out</h3>
+        ${list(['Your opponent recruits too. Every piece you lose can come back against you.', 'You can’t place a pawn on the first or last row.',
+          'A promoted piece has a small pawn on it. When it’s captured, it turns back into a pawn.', 'A rook you placed can’t castle.'])}`,
     },
   };
 })();
@@ -1011,6 +1085,7 @@ const Modes = (() => {
       toggle() { on = !on; store.set('sound', on ? 'on' : 'off'); wake(); },
       move() { tone(320, 140, 0, 0.09, 0.35); },
       take() { tone(420, 90, 0, 0.12, 0.4); tone(180, 70, 0.05, 0.14, 0.35); },
+      place() { tone(150, 90, 0, 0.14, 0.5); tone(520, 700, 0.05, 0.12, 0.16); },
       fuse() { tone(220, 440, 0, 0.2, 0.22); tone(660, 440, 0, 0.2, 0.22); tone(880, 880, 0.2, 0.35, 0.2, 'sine'); },
       fall() { tone(170, 38, 0.26, 0.9, 0.5, 'sawtooth'); tone(90, 30, 0.3, 1.1, 0.4); },
       check() { tone(740, 740, 0.08, 0.1, 0.2); tone(980, 980, 0.2, 0.16, 0.2); },
@@ -1134,6 +1209,7 @@ const Modes = (() => {
   function addPiece(sq, code, first) {
     const d = document.createElement('div');
     d.dataset.at = sq; d.innerHTML = P.svg(code); d.style.transform = place(sq);
+    if (!first && game().state.made?.includes(sq)) d.insertAdjacentHTML('beforeend', `<i>${P.svg(code[0] + 'P')}</i>`); // vznikla z pěšce
     if (first) $('layer').prepend(d); else $('layer').append(d);
     return d;
   }
@@ -1160,9 +1236,31 @@ const Modes = (() => {
   /** Pole okraje v pořadí dokola, ať padají jako domino. */
   const around = (sqs, x, y) => sqs.sort((a, b) => Math.atan2(y(a), x(a)) - Math.atan2(y(b), x(b)));
 
+  /* Zásoba u jména hráče (Verbování) */
+  const slotOf = code => $(code[0] === bottom() ? 'barBottom' : 'barTop').querySelector(`[data-hand="${code[1]}"]`);
+  /** Kde leží místo v zásobě, zapsané jako posun figurky na šachovnici. */
+  function placeSlot(code) {
+    const a = $('board').getBoundingClientRect(), b = slotOf(code).getBoundingClientRect(), c = a.width / 8;
+    return `translate(${b.left + b.width / 2 - a.left - c / 2}px, ${b.top + b.height / 2 - a.top - c / 2}px) scale(${b.width / c})`;
+  }
+  /** Sebraná figurka změní barvu a odletí k tomu, kdo ji sebral. */
+  function enlist(ghost, sq, code) {
+    ghost.innerHTML = P.svg(code); ghost.style.zIndex = 4;
+    const end = placeSlot(code);
+    ghost.animate([{ transform: place(sq) }, { transform: place(sq) + ' scale(1.3)', offset: 0.3 }, { transform: end }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
+    setTimeout(() => { ghost.remove(); const s = slotOf(code); if (s) pop(s); }, 420);
+  }
+
   /** Přehraje poslední tah na už překreslené šachovnici. */
   function animateLast(entry, dropped) {
-    const { move, piece, target, captured, capturedAt, fused } = entry, el = pieceAt(move.to);
+    const { move, piece, target, captured, capturedAt, fused, joins } = entry, el = pieceAt(move.to), still = calm || document.hidden;
+    if (move.drop) {
+      if (dropped || still) { pop(el); return; }
+      el.style.zIndex = 4;
+      el.animate([{ transform: placeSlot(piece) }, { transform: place(move.to) }], { duration: 260, easing: 'cubic-bezier(.3,.7,.3,1)' });
+      setTimeout(() => { el.style.zIndex = ''; pop(el); }, 260);
+      return;
+    }
     const from = dropped ? move.to : move.from;
     if (entry.fell && !calm && !document.hidden) {
       const edge = around(cells.map((_, sq) => sq).filter(sq => E.onEdge(sq, game().state.ring - 1)), s => xy(s)[0] - 3.5, s => xy(s)[1] - 3.5);
@@ -1181,9 +1279,9 @@ const Modes = (() => {
       });
       return;
     }
-    if (dropped) return;
+    if (dropped && !joins) return;
     const ghost = captured ? addPiece(capturedAt, captured, true) : null;
-    slide(mover, from, move.to, () => ghost?.remove());
+    slide(mover, from, move.to, () => { if (joins && !still && ghost.isConnected) enlist(ghost, capturedAt, joins); else ghost?.remove(); });
     if (move.castle) slide(pieceAt(move.castle[1]), move.castle[0], move.castle[1]);
   }
 
@@ -1205,7 +1303,7 @@ const Modes = (() => {
         const last = g.log[ply - 1];
         animateLast(last, dropped);
         if (last.fell) sound.fall();
-        last.fused ? sound.fuse() : last.captured ? sound.take() : sound.move();
+        last.move.drop ? sound.place() : last.fused ? sound.fuse() : last.captured ? sound.take() : sound.move();
         if (g.check && !g.over) sound.check();
         if (room && st.turn === room.color) navigator.vibrate?.(30);
       }
@@ -1231,7 +1329,7 @@ const Modes = (() => {
   }
 
   const standing = () => (canMove() ? game().legal.filter(m => m.stand) : []);
-  const targets = () => (sel !== null && canMove() ? game().legal.filter(m => m.from === sel) : []);
+  const targets = () => (sel !== null && canMove() ? game().legal.filter(m => (m.drop || m.from) === sel) : []); // sel = pole, nebo druh figurky ze zásoby
   function paintSquares() {
     const g = game(), st = g.state, last = g.log[g.log.length - 1], ms = targets();
     const warn = !result() && E.untilFall(st) <= E.VARIANTS[g.variant].warn, ready = standing();
@@ -1247,16 +1345,23 @@ const Modes = (() => {
       if (ready.some(x => x.from === sq)) c += ' ready';
       if (m) c += m.fuse ? ' merge' : p || m.ep ? ' hit' : ' to';
       b.className = c; b.disabled = gone;
-      b.setAttribute('aria-label', E.name(sq) + (p ? ', ' + (p[0] === 'w' ? 'white ' : 'black ') + word(p) : '') + (m ? (m.fuse ? ', merge here' : ', can move here') : ''));
+      b.setAttribute('aria-label', E.name(sq) + (p ? ', ' + (p[0] === 'w' ? 'white ' : 'black ') + word(p) : '') + (m ? (m.fuse ? ', merge here' : m.drop ? ', can place here' : ', can move here') : ''));
     });
   }
 
   function paintBars(res) {
     const g = game(), turn = g.state.turn, low = bottom();
     const taken = c => g.log.filter(l => l.captured && l.captured[0] !== c).map(l => `<span>${P.svg(l.captured)}</span>`).join('');
+    const held = g.state.hand, able = c => !!held && canMove() && turn === c;
+    const slots = c => [...E.HAND].map(k => {
+      const n = held[c].split(k).length - 1, on = able(c) && sel === k;
+      return `<button data-hand="${k}" class="slot${n ? '' : ' none'}${on ? ' sel' : ''}"${n && able(c) ? '' : ' disabled'} aria-pressed="${on}" aria-label="${cap(P.WORDS[k])}, ${n} waiting">${P.svg(c + k)}${n > 1 ? `<b>${n}</b>` : ''}</button>`;
+    }).join('');
     const bar = (id, c, who, sub) => {
-      $(id).className = 'bar' + (!res && turn === c ? ' turn' : '');
-      $(id).innerHTML = `<div class="face">${P.svg(c + 'K')}</div><div class="who">${who}${sub ? `<small>${sub}</small>` : ''}</div><div class="taken">${taken(c)}</div>`;
+      $(id).className = 'bar' + (!res && turn === c ? ' turn' : '') + (held ? ' store' : '');
+      const name = `<div class="who">${who}${sub ? `<small>${sub}</small>` : ''}</div>`;
+      const html = held ? `${name}<div class="hand">${slots(c)}</div>` : `<div class="face">${P.svg(c + 'K')}</div>${name}<div class="taken">${taken(c)}</div>`;
+      if ($(id).last !== html) { $(id).last = html; $(id).innerHTML = html; }
     };
     const names = { w: 'White', b: 'Black' };
     if (room) {
@@ -1278,7 +1383,9 @@ const Modes = (() => {
     else if (res) t = '';
     else if (room && !net.connected) t = 'You’re offline. Your move will be sent when the connection is back.';
     else if (room && room.drawFromPeer && !room.drawOffered) t = 'Your opponent offers a draw.';
-    else if (sel !== null && st.board[sel]) {
+    else if (typeof sel === 'string') {
+      t = !targets().length ? `A ${P.WORDS[sel]} can’t stop this check.` : `Tap an empty square to place the ${P.WORDS[sel]}.` + (sel === 'P' ? ' Not on the first or last row.' : '');
+    } else if (sel !== null && st.board[sel]) {
       t = describe(st.board[sel]);
       if (targets().some(m => m.fuse)) t += ' Merges on the green square.';
       else if (canMove() && st.board[sel][0] === st.turn && !targets().length) t += ' It has no moves right now.';
@@ -1294,14 +1401,14 @@ const Modes = (() => {
 
   const WHY = {
     mate: 'Checkmate.', lava: 'The king fell into the lava.', stalemate: 'Stalemate, the player to move has no legal moves.', material: 'Not enough pieces left for checkmate.',
-    repetition: 'The same position came up three times.', fifty: '50 moves without a capture, a merge or a pawn move.', agreed: 'Agreed by both players.',
+    repetition: 'The same position came up three times.', agreed: 'Agreed by both players.',
   };
   function paintActions(res) {
     const box = $('actions'), parts = [];
     if (room && room.superseded) parts.push('<button class="btn main" data-do="take">Play here</button>');
     else if (res) {
       const head = !res.winner ? 'Draw' : room ? (res.winner === room.color ? 'You win!' : 'You lose') : res.winner === 'w' ? 'White wins' : 'Black wins';
-      const why = res.why === 'resign' ? (room && res.winner === room.color ? 'Your opponent resigned.' : 'You resigned.') : WHY[res.why];
+      const why = res.why === 'resign' ? (room && res.winner === room.color ? 'Your opponent resigned.' : 'You resigned.') : res.why === 'fifty' ? `50 moves without ${Modes[game().variant].quiet}.` : WHY[res.why];
       parts.push(`<h3>${head}</h3><p>${why}${room && room.peerAgain && !room.again ? ' Your opponent wants a rematch.' : ''}</p>`);
       parts.push(room && room.again ? '<button class="btn main" disabled>Waiting for opponent</button>' : '<button class="btn main" data-do="again">Rematch</button>');
       parts.push('<button class="btn" data-do="home">Home</button>');
@@ -1350,6 +1457,8 @@ const Modes = (() => {
     sel = p && sq !== sel ? sq : null;
     render();
   }
+  /** Ťuknutí na figurku v zásobě. */
+  function tapHand(k) { $('ask').hidden = true; sel = sel === k ? null : k; render(); }
   function askFuse(m) {
     const b = game().state.board, box = $('ask'), k = E.fusionOf(b[m.from], b[m.to]);
     box.innerHTML = `<button class="btn fuse">${P.svg(b[m.from][0] + k)}Merge</button><button class="btn">Select ${word(b[m.to])}</button>`;
@@ -1363,7 +1472,10 @@ const Modes = (() => {
   }
 
   let drag = null;
-  function cancelDrag() { if (drag?.el) { drag.el.classList.remove('drag'); drag.el.style.transform = place(drag.sq); } drag = null; }
+  function cancelDrag() {
+    if (drag?.el) { if (drag.hand) drag.el.remove(); else { drag.el.classList.remove('drag'); drag.el.style.transform = place(drag.sq); } }
+    drag = null;
+  }
   const board = $('board');
   function squareFrom(e) {
     const r = board.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 8), y = Math.floor((e.clientY - r.top) / r.height * 8);
@@ -1378,28 +1490,37 @@ const Modes = (() => {
     drag = { sq, x: e.clientX, y: e.clientY, mine, el: null, id: e.pointerId };
     try { board.setPointerCapture(e.pointerId); } catch {}
   });
-  board.addEventListener('pointermove', e => {
+  const bars = [$('barTop'), $('barBottom')];
+  bars.forEach(bar => bar.addEventListener('pointerdown', e => {
+    const s = e.target.closest('.slot');
+    if (!s || s.disabled || !e.isPrimary || e.button) return;
+    drag = { hand: s.dataset.hand, x: e.clientX, y: e.clientY, mine: true, el: null, id: e.pointerId };
+    try { bar.setPointerCapture(e.pointerId); } catch {} // pruh se nepřekresluje celý, tlačítko v něm ano
+  }));
+  bars.forEach(bar => bar.addEventListener('click', e => { const s = e.target.closest('.slot'); if (s && !s.disabled && e.detail === 0) tapHand(s.dataset.hand); }));
+  const onDrag = (type, fn) => [board, ...bars].forEach(x => x.addEventListener(type, fn));
+  onDrag('pointermove', e => {
     if (!drag || e.pointerId !== drag.id || !drag.mine) return;
     if (!drag.el) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
-      const { sq, x, y, id } = drag;
-      $('ask').hidden = true; sel = sq; render();
-      drag = { sq, x, y, id, mine: true, el: pieceAt(sq) };
+      const { sq, hand, x, y, id } = drag;
+      $('ask').hidden = true; sel = hand || sq; render();
+      drag = { sq, hand, x, y, id, mine: true, el: hand ? addPiece(-1, game().state.turn + hand) : pieceAt(sq) };
       drag.el.classList.add('drag');
     }
     const r = board.getBoundingClientRect(), c = r.width / 8;
     drag.el.style.transform = `translate(${e.clientX - r.left - c / 2}px, ${e.clientY - r.top - c / 2}px)`;
   });
-  board.addEventListener('pointerup', e => {
+  onDrag('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag, sq = squareFrom(e);
-    if (!d.el) { drag = null; if (sq === d.sq) tap(sq); return; }
+    if (!d.el) { drag = null; if (d.hand) tapHand(d.hand); else if (sq === d.sq) tap(sq); return; }
     const ms = sq === null ? [] : targets().filter(m => m.to === sq);
-    if (!ms.length) { cancelDrag(); if (sq !== d.sq) sel = null; render(); return; }
+    if (!ms.length) { cancelDrag(); if (d.hand || sq !== d.sq) sel = null; render(); return; }
     drag = null; d.el.classList.remove('drag'); d.el.style.transform = place(sq);
     dropped = true; commit(ms);
   });
-  board.addEventListener('pointercancel', () => { cancelDrag(); if (game()) render(); });
+  onDrag('pointercancel', () => { cancelDrag(); if (game()) render(); });
   // Klávesnice a čtečky: click bez ukazatele
   $('squares').addEventListener('click', e => { const b = e.target.closest('.sq'); if (b && e.detail === 0) tap(+b.dataset.sq); });
 
@@ -1460,11 +1581,14 @@ const Modes = (() => {
       /** Počká; false = ukázka mezitím začala znovu nebo se přepnula varianta. */
       wait: ms => new Promise(ok => setTimeout(() => ok(run === demoRun), calm ? 0 : ms)),
       hop(el, dx, dy, duration) {
-        const end = `translate(${dx * 100}%, ${dy * 100}%)`;
-        el.style.transform = end;
-        if (!calm) el.animate([{ transform: 'none' }, { transform: `translate(${dx * 50}%, ${dy * 50 - 65}%)`, offset: 0.5 }, { transform: end }], { duration, easing: 'ease-in-out' });
+        const [ax, ay] = el.off || [0, 0], at = (x, y) => `translate(${x * 100}%, ${y * 100}%)`;
+        el.off = [ax + dx, ay + dy];
+        el.style.transform = at(...el.off);
+        if (!calm) el.animate([{ transform: at(ax, ay) }, { transform: at(ax + dx / 2, ay + dy / 2 - 0.65), offset: 0.5 }, { transform: at(...el.off) }], { duration, easing: 'ease-in-out' });
       },
       swap(el, code) { el.innerHTML = P.svg(code); pop(el); },
+      pop,
+      alarm(el) { const c = cells.find(i => i.x === el.cell[0] && i.y === el.cell[1]); c.el.style.backgroundColor = 'var(--red)'; },
       sink(edge, riders) {
         const sorted = around([...edge], c => c.x - 2, c => c.y - 1);
         sorted.forEach(c => { c.el.classList.remove('warn'); c.el.classList.add('gone'); });
