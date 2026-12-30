@@ -61,11 +61,10 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 .demo s { position: absolute; width: 4.4%; aspect-ratio: 1; margin: calc(10% - 2.2%); border-radius: 50%; background: var(--ink); opacity: 0; }
 .demo s.on { opacity: .85; transition: opacity .25s; }
 .pitch { padding: 16px 16px 20px; font-size: 18px; max-width: 42ch; text-wrap: pretty; }
-/* Záložky sedí přímo na ukázce, vybraná s ní splývá */
-.modes { display: flex; gap: 6px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
-.modes button { flex: none; min-height: 46px; padding: 6px 16px; border-radius: 12px 12px 0 0; background: var(--deep); font-weight: 700; font-size: 18px; }
+/* Výběr verze: všechny jsou vidět najednou */
+.modes { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
+.modes button { flex: none; min-height: 44px; padding: 6px 13px; border-radius: 12px; background: var(--deep); font-weight: 700; font-size: 17px; }
 .modes button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
-.modes button:focus-visible { outline-offset: -4px; }
 
 /* Láva a mizející okraj */
 .lava { background: radial-gradient(circle at 12% 22%, #ff8a3c 0 5%, #0000 5.5%), radial-gradient(circle at 81% 9%, #ff8a3c 0 3.5%, #0000 4%), radial-gradient(circle at 92% 70%, #ff8a3c 0 6%, #0000 6.5%), radial-gradient(circle at 30% 93%, #ff8a3c 0 4%, #0000 4.5%), radial-gradient(circle at 8% 66%, #ff8a3c 0 2.5%, #0000 3%), radial-gradient(circle at 60% 88%, #ff8a3c 0 2%, #0000 2.5%), var(--lava); }
@@ -132,11 +131,23 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 .sq.to::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: var(--ink); opacity: .55; }
 .sq.hit::after { content: ''; position: absolute; inset: 4%; border-radius: 50%; border: calc(var(--board) / 100) solid var(--ink); opacity: .55; }
 .sq.merge { background: var(--green) !important; }
+#world { position: absolute; inset: 0; }
 .layer { position: absolute; inset: 0; pointer-events: none; }
 .layer div { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; padding: .55%; }
 .layer div i { position: absolute; right: 2%; bottom: 2%; width: 42%; height: 42%; padding: 2%; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); }
 .layer div.drag { z-index: 5; }
 .layer div.drag .piece { transform: scale(1.35) translateY(-22%); }
+
+/* Kulatý svět: po stranách je vidět půl sloupce z druhé strany a šachovnice se ke krajům stáčí pryč */
+#game.round { --board: min(100vw * 8 / 9, 490px, 100dvh - 292px); overflow: clip; } /* kopie figurek za okrajem nesmí roztáhnout stránku */
+.round .bar { width: calc(var(--board) * 9 / 8); }
+.round #world { clip-path: inset(-25% -6.25%); }
+.peek { display: none; position: absolute; top: 0; left: -12.5%; width: 12.5%; height: 100%; grid-template-rows: repeat(8, 1fr); } #peekR { left: 100%; }
+.round .peek { display: grid; }
+.round .board::after { content: ''; position: absolute; inset: 0 -6.5%; pointer-events: none; background: linear-gradient(90deg, var(--blue), rgb(39 83 196 / .42) 5.4%, rgb(39 83 196 / .16) 5.8%, #0000 16%, #0000 84%, rgb(39 83 196 / .16) 94.2%, rgb(39 83 196 / .42) 94.6%, var(--blue)); }
+.layer span { position: absolute; top: 0; left: 800%; width: 100%; height: 100%; padding: 4.4%; } .layer span.l { left: -800%; }
+.sq.foe { box-shadow: inset 0 0 0 calc(var(--board) / 90) var(--red); }
+.wrap { display: block; width: 100%; border-radius: 10px; margin-top: 14px; }
 
 .ask { position: absolute; z-index: 6; display: flex; gap: 8px; padding: 10px 10px 14px; background: var(--ink); border-radius: 14px; box-shadow: 0 6px 0 rgb(12 21 54 / .45); }
 .ask .btn { min-height: 48px; padding: 4px 14px; font-size: 17px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
@@ -168,7 +179,7 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 
 /* Tažená figurka u kraje displeje nesmí zvětšit stránku */
 @media (max-width: 600px) { #game { overflow: clip; } }
-@media (max-height: 640px) { h1 { font-size: 36px; } #home h1 { padding: 14px 16px 10px; } .pitch { padding: 12px 16px; } .modes button { min-height: 44px; } }
+@media (max-height: 640px) { h1 { font-size: 36px; } #home h1 { padding: 14px 16px 10px; } .pitch { padding: 12px 16px; } .modes { padding-bottom: 10px; } }
 @media (prefers-reduced-motion: reduce) { .warn::before { opacity: .5; } *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -202,7 +213,7 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 <main id="game" class="screen" hidden>
   <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mode"></h2><button id="sound" class="icon" aria-label="Sound"></button><button class="icon" data-rules aria-label="Rules">?</button></header>
   <div id="barTop" class="bar"></div>
-  <div id="board" class="board"><div id="squares" role="group" aria-label="Chessboard"></div><div id="layer" class="layer"></div><div id="ask" class="ask" hidden></div></div>
+  <div id="board" class="board"><div id="world"><div id="peekL" class="peek" aria-hidden="true"></div><div id="squares" role="group" aria-label="Chessboard"></div><div id="peekR" class="peek" aria-hidden="true"></div><div id="layer" class="layer"></div></div><div id="ask" class="ask" hidden></div></div>
   <div id="barBottom" class="bar"></div>
   <p id="note" class="note" role="status"></p>
   <div id="actions" class="actions"></div>
@@ -229,6 +240,8 @@ const Engine = (() => {
     vanish: { falls: [26, 52], warn: 6 },
     // Sebraná figurka přejde k soupeři do zásoby a ten ji místo tahu postaví na prázdné pole.
     recruit: { drops: true },
+    // Sloupce a a h spolu sousedí, šachovnice je válec.
+    round: { wrap: true },
   };
 
   // Spojit jde jen to, co figurce opravdu přidá nový pohyb (dáma + věž by bylo k ničemu).
@@ -280,16 +293,18 @@ const Engine = (() => {
     return falls && st.ring < falls.length ? falls[st.ring] - st.ply : Infinity;
   }
 
-  /** Zavolá cb(pole) pro každé pole, které figurka z `from` napadá (včetně prvního obsazeného). */
-  function eachAttack(board, from, ring, cb) {
+  /** Zavolá cb(pole, dx) pro každé pole, které figurka z `from` napadá (včetně prvního obsazeného).
+   *  dx = o kolik sloupců se posunula; na válci může vést přes okraj a stejné pole jde potkat dvakrát. */
+  function eachAttack(board, from, ring, wrap, cb) {
     const p = board[from], f0 = from & 7, r0 = from >> 3, lo = ring, hi = 7 - ring;
     for (let i = 1; i < p.length; i++) {
       const k = p[i];
       if (SLIDES[k]) {
         for (const [df, dr] of SLIDES[k]) {
-          for (let f = f0 + df, r = r0 + dr; f >= lo && f <= hi && r >= lo && r <= hi; f += df, r += dr) {
-            const to = r * 8 + f;
-            cb(to);
+          for (let f = f0 + df, r = r0 + dr; (wrap || (f >= lo && f <= hi)) && r >= lo && r <= hi; f += df, r += dr) {
+            const to = r * 8 + (f & 7);
+            if (to === from) break; // objela celý válec
+            cb(to, f - f0);
             if (board[to]) break;
           }
         }
@@ -298,25 +313,33 @@ const Engine = (() => {
         const steps = k === 'N' ? JUMPS : k === 'K' ? ALL : [[1, dy], [-1, dy]];
         for (const [df, dr] of steps) {
           const f = f0 + df, r = r0 + dr;
-          if (f >= lo && f <= hi && r >= lo && r <= hi) cb(r * 8 + f);
+          if ((wrap || (f >= lo && f <= hi)) && r >= lo && r <= hi) cb(r * 8 + (f & 7), df);
         }
       }
     }
   }
 
-  function attacked(board, sq, by, ring = 0) {
+  function attacked(board, sq, by, ring = 0, wrap = false) {
     let hit = false;
     for (let s = 0; s < 64 && !hit; s++) {
-      if (board[s] && board[s][0] === by) eachAttack(board, s, ring, to => { if (to === sq) hit = true; });
+      if (board[s] && board[s][0] === by) eachAttack(board, s, ring, wrap, to => { if (to === sq) hit = true; });
     }
     return hit;
+  }
+  const wraps = st => !!VARIANTS[st.variant].wrap;
+  /** Napadá soupeř krále téhle barvy? (Bez ohledu na lávu.) */
+  const kingHit = (st, color) => attacked(st.board, st.board.indexOf(color + 'K'), other(color), st.ring, wraps(st));
+  /** Pole figurek, které dávají šach tomu, kdo je na tahu. */
+  function checkers(st) {
+    const king = st.board.indexOf(st.turn + 'K'), out = new Set();
+    st.board.forEach((p, s) => { if (p && p[0] !== st.turn) eachAttack(st.board, s, st.ring, wraps(st), to => { if (to === king) out.add(s); }); });
+    return [...out];
   }
 
   /** Stojí král na okraji, který spadne dřív, než bude jeho barva příště na tahu? */
   const doomed = (st, color = st.turn) =>
     untilFall(st) <= (st.turn === color ? 2 : 1) && onEdge(st.board.indexOf(color + 'K'), st.ring);
-  const inCheck = (st, color = st.turn) =>
-    attacked(st.board, st.board.indexOf(color + 'K'), other(color), st.ring) || doomed(st, color);
+  const inCheck = (st, color = st.turn) => kingHit(st, color) || doomed(st, color);
 
   function pseudo(st) {
     const { board, turn } = st, rules = VARIANTS[st.variant], out = [];
@@ -324,11 +347,14 @@ const Engine = (() => {
       const p = board[from];
       if (!p || p[0] !== turn) continue;
       if (p[1] === 'P') { pawnMoves(st, from, out); continue; }
-      eachAttack(board, from, st.ring, to => {
+      const ways = new Map(); // na válci: nejkratší cesta na každé pole
+      eachAttack(board, from, st.ring, rules.wrap, (to, dx) => {
         const q = board[to];
-        if (!q || q[0] !== turn) out.push({ from, to });
+        if (rules.wrap) { if ((!q || q[0] !== turn) && !(Math.abs(ways.get(to)) <= Math.abs(dx))) ways.set(to, dx); }
+        else if (!q || q[0] !== turn) out.push({ from, to });
         else if (rules.fuse && fusionOf(p, q)) out.push({ from, to, fuse: true });
       });
+      for (const [to, dx] of ways) out.push({ from, to, dx });
       if (p[1] === 'K') castling(st, from, out);
     }
     if (rules.drops) {
@@ -354,9 +380,10 @@ const Engine = (() => {
       add(from + dir);
       if (from >> 3 === home && !board[from + 2 * dir]) out.push({ from, to: from + 2 * dir, double: true });
     }
-    eachAttack(board, from, st.ring, to => {
-      if (board[to] && board[to][0] !== turn) add(to);
-      else if (to === ep && !board[to]) out.push({ from, to, ep: true });
+    eachAttack(board, from, st.ring, wraps(st), (to, dx) => {
+      const way = wraps(st) ? { dx } : null;
+      if (board[to] && board[to][0] !== turn) add(to, way);
+      else if (to === ep && !board[to]) out.push({ from, to, ep: true, ...way });
     });
   }
 
@@ -364,7 +391,7 @@ const Engine = (() => {
     const { board, turn, castle } = st, foe = other(turn), row = turn === 'w' ? 0 : 56;
     if (from !== row + 4) return;
     const can = side => castle.includes(turn === 'w' ? side : side.toLowerCase());
-    const safe = sq => !attacked(board, sq, foe);
+    const safe = sq => !attacked(board, sq, foe, 0, wraps(st));
     if (can('K') && !board[row + 5] && !board[row + 6] && safe(row + 4) && safe(row + 5)) {
       out.push({ from, to: row + 6, castle: [row + 7, row + 5] });
     }
@@ -448,7 +475,7 @@ const Engine = (() => {
       this.check = inCheck(st);
       const last = this.keys[this.keys.length - 1];
       this.over = null; // {winner: 'w'|'b'|null, why}
-      if (!this.legal.length) this.over = this.check ? { winner: other(st.turn), why: attacked(st.board, st.board.indexOf(st.turn + 'K'), other(st.turn), st.ring) ? 'mate' : 'lava' } : { winner: null, why: 'stalemate' };
+      if (!this.legal.length) this.over = this.check ? { winner: other(st.turn), why: kingHit(st, st.turn) ? 'mate' : 'lava' } : { winner: null, why: 'stalemate' };
       else if (!st.hand && bareKings(st.board)) this.over = { winner: null, why: 'material' };
       else if (this.keys.filter(k => k === last).length >= 3) this.over = { winner: null, why: 'repetition' };
       else if (st.half >= 100) this.over = { winner: null, why: 'fifty' };
@@ -483,7 +510,7 @@ const Engine = (() => {
     }
   }
 
-  return { VARIANTS, HAND, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
+  return { VARIANTS, HAND, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, checkers, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -975,6 +1002,14 @@ const Modes = (() => {
     return `<figure><svg viewBox="0 0 8 8" aria-hidden="true"><rect width="8" height="8" fill="var(--lava)"/>${cells}</svg><figcaption>${label}</figcaption></figure>`;
   }
 
+  /** Pás šachovnice s cestami, které na jednom kraji zmizí a na druhém pokračují. */
+  const wrapPicture = () => {
+    let cells = '';
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 8; x++) cells += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="var(--${(x + y) % 2 ? 'dark' : 'light'})"/>`;
+    const arrow = (x, y) => `<path d="M${x - 0.35} ${y - 0.28}L${x} ${y}L${x - 0.35} ${y + 0.28}"/>`;
+    return `<svg class="wrap" viewBox="0 0 8 3" role="img" aria-label="A rook leaves the board on the right and comes back on the left.">${cells}<g fill="none" stroke="var(--ink)" stroke-width=".13" stroke-linecap="round" stroke-linejoin="round"><path d="M6.1 1.5H8M0 1.5H2.5"/>${arrow(7.75, 1.5)}${arrow(2.5, 1.5)}</g><svg x="5" y="1" width="1" height="1" viewBox="-4 -4 108 108">${P.svg('wR')}</svg></svg>`;
+  };
+
   return {
     fusion: {
       name: 'Fusion',
@@ -1050,6 +1085,29 @@ const Modes = (() => {
         ${list(['Your opponent recruits too. Every piece you lose can come back against you.', 'You can’t place a pawn on the first or last row.',
           'A promoted piece has a small pawn on it. When it’s captured, it turns back into a pawn.', 'A rook you placed can’t castle.'])}`,
     },
+    round: {
+      name: 'Round World',
+      pitch: 'The left and right edges are joined. Leave on one side and come back on the other.',
+      share: 'Play Round World with me, chess on a board with no left or right edge:',
+      quiet: 'a capture or a pawn move',
+      demoLabel: 'Demo: a white rook leaves the board on the right, comes back on the left and captures a black knight. Play again.',
+      async demo(s) {
+        const prey = s.piece('bN', 0, 1), out = s.piece('wR', 3, 1), back = s.piece('wR', -2, 1);
+        s.piece('bP', 1, 0); s.piece('wP', 3, 2);
+        if (!await s.wait(1000)) return;
+        s.slide(out, 2, 800); s.slide(back, 2, 800);
+        if (!await s.wait(800)) return;
+        prey.remove(); s.pop(back);
+      },
+      rules: () => `<p>Normal chess rules apply and checkmate wins. But the board is round like a can: the left and right edges are joined.</p>
+        ${wrapPicture()}
+        <h3>How to cross the edge</h3>
+        ${list(['Every piece can cross. Rooks, bishops and queens just keep sliding.', 'Pawns cross only when they capture.', 'The top and bottom edges are not joined.', 'A piece can’t go all the way around and stop where it started.'])}
+        <h3>How to see around it</h3>
+        ${list(['The faded strips on the sides show what is across the edge. You can tap them too.', 'Drag an empty square sideways to spin the board.', 'When you’re in check, the piece giving it has a red frame.'])}
+        <h3>Watch out</h3>
+        ${list(['Your king can be attacked from both sides, even in the corner.', 'A king and one rook usually can’t force checkmate here, because the other king just keeps walking around. A king and a queen can.'])}`,
+    },
   };
 })();
 
@@ -1118,7 +1176,7 @@ const Modes = (() => {
   const setHash = code => history.replaceState(null, '', code ? '#game=' + code : location.pathname + location.search);
   function enter(state) {
     leave();
-    room = state; local = null; shown = null; sel = null; wasOver = !!room.result;
+    room = state; local = null; shown = null; sel = null; spin = 0; wasOver = !!room.result;
     setHash(room.code);
     net = Net.start(room, { onChange() { save(); render(true); }, onStatus: render });
     save(); render(); keepAwake();
@@ -1186,15 +1244,23 @@ const Modes = (() => {
   }
 
   /* ---------- Vykreslení partie ---------- */
-  let boardFor = null;
-  const cells = [];
+  let boardFor = null, spin = 0, spun = 0; // spin = o kolik sloupců je kulatá šachovnice pootočená
+  const cells = [], peeks = [];
+  const round = () => !!E.VARIANTS[game().variant].wrap;
+  /** Pole na místě [x, y] obrazovky. U kulaté šachovnice je sloupec -1 a 8 to, co je za okrajem. */
+  const sqAt = (x, y) => { const c = (x + spin) & 7; return boardFor === 'w' ? (7 - y) * 8 + c : y * 8 + 7 - c; };
   function buildBoard(color) {
-    if (boardFor === color) return;
-    boardFor = color; shown = null;
+    if (boardFor === color && spun === spin) return;
+    if (boardFor !== color) shown = null;
+    boardFor = color; spun = spin; peeks.length = 0;
+    for (const [id, x] of [['peekL', -1], ['peekR', 8]]) {
+      $(id).textContent = '';
+      for (let y = 0; y < 8; y++) { const el = document.createElement('span'); $(id).append(el); peeks.push({ el, sq: sqAt(x, y) }); }
+    }
     const box = $('squares');
     box.textContent = '';
     for (let i = 0; i < 64; i++) {
-      const x = i & 7, y = i >> 3, sq = color === 'w' ? (7 - y) * 8 + x : y * 8 + 7 - x;
+      const x = i & 7, y = i >> 3, sq = sqAt(x, y);
       const b = document.createElement('button');
       b.dataset.sq = sq;
       cells[sq] = b;
@@ -1204,20 +1270,31 @@ const Modes = (() => {
       box.append(b);
     }
   }
-  const xy = sq => (boardFor === 'w' ? [sq & 7, 7 - (sq >> 3)] : [7 - (sq & 7), sq >> 3]);
+  const xy = sq => (boardFor === 'w' ? [((sq & 7) - spin) & 7, 7 - (sq >> 3)] : [(7 - (sq & 7) - spin) & 7, sq >> 3]);
   const place = sq => { const [x, y] = xy(sq); return `translate(${x * 100}%, ${y * 100}%)`; };
   function addPiece(sq, code, first) {
     const d = document.createElement('div');
     d.dataset.at = sq; d.innerHTML = P.svg(code); d.style.transform = place(sq);
     if (!first && game().state.made?.includes(sq)) d.insertAdjacentHTML('beforeend', `<i>${P.svg(code[0] + 'P')}</i>`); // vznikla z pěšce
+    // Na kulaté šachovnici je každá figurka ještě o celou šířku vlevo a vpravo: přes okraj pak jede plynule.
+    if (round()) d.insertAdjacentHTML('beforeend', `<span class="l">${P.svg(code)}</span><span>${P.svg(code)}</span>`);
     if (first) $('layer').prepend(d); else $('layer').append(d);
     return d;
   }
+  /** Pootočí kulatou šachovnici; vybraná figurka zůstane vybraná. */
+  function setSpin(n) {
+    spin = n & 7; buildBoard(boardFor);
+    $('layer').querySelectorAll('[data-at]').forEach(d => { d.style.transform = place(+d.dataset.at); });
+    paintSquares();
+  }
   const pieceAt = sq => $('layer').querySelector(`[data-at="${sq}"]`);
 
-  function slide(el, from, to, done) {
+  /** dx = o kolik sloupců figurka opravdu jela; přes okraj je to jinak než prostý rozdíl polí. */
+  function slide(el, from, to, done, dx = (to & 7) - (from & 7)) {
     if (calm || document.hidden || !el.animate) { done?.(); return; }
-    el.animate([{ transform: place(from) }, { transform: place(to) }], { duration: 190, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    const [x, y] = xy(to), d = boardFor === 'w' ? 1 : -1;
+    const start = `translate(${(x - dx * d) * 100}%, ${(y + ((to >> 3) - (from >> 3)) * d) * 100}%)`;
+    el.animate([{ transform: start }, { transform: place(to) }], { duration: 190, easing: 'cubic-bezier(.3,.7,.3,1)' });
     if (done) setTimeout(done, 190);
   }
   const pop = el => { if (!calm) el.firstChild.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1.35)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); };
@@ -1281,7 +1358,7 @@ const Modes = (() => {
     }
     if (dropped && !joins) return;
     const ghost = captured ? addPiece(capturedAt, captured, true) : null;
-    slide(mover, from, move.to, () => { if (joins && !still && ghost.isConnected) enlist(ghost, capturedAt, joins); else ghost?.remove(); });
+    slide(mover, from, move.to, () => { if (joins && !still && ghost.isConnected) enlist(ghost, capturedAt, joins); else ghost?.remove(); }, dropped ? 0 : move.dx);
     if (move.castle) slide(pieceAt(move.castle[1]), move.castle[0], move.castle[1]);
   }
 
@@ -1321,10 +1398,11 @@ const Modes = (() => {
   function paintMode(res) {
     const g = game(), st = g.state, falls = E.VARIANTS[g.variant].falls, left = E.untilFall(st);
     const soon = falls && !res && left <= E.VARIANTS[g.variant].warn, rounds = Math.ceil(left / 2);
-    const sub = !falls || res ? '' : left === Infinity ? 'Nothing else will fall' : rounds === 1 ? 'Edge falls after this round' : `Edge falls in ${rounds} rounds`;
+    const sub = round() && !res ? 'Drag sideways to spin' : !falls || res ? '' : left === Infinity ? 'Nothing else will fall' : rounds === 1 ? 'Edge falls after this round' : `Edge falls in ${rounds} rounds`;
     const html = Modes[g.variant].name + (sub ? `<small${soon ? ' class="soon"' : ''}>${sub}</small>` : '');
     if ($('mode').last !== html) { $('mode').last = html; $('mode').innerHTML = html; }
     $('board').classList.toggle('lava', !!falls);
+    $('game').classList.toggle('round', round());
     $('board').dataset.ring = st.ring;
   }
 
@@ -1333,12 +1411,13 @@ const Modes = (() => {
   function paintSquares() {
     const g = game(), st = g.state, last = g.log[g.log.length - 1], ms = targets();
     const warn = !result() && E.untilFall(st) <= E.VARIANTS[g.variant].warn, ready = standing();
-    const king = g.check ? st.board.indexOf(st.turn + 'K') : -1;
+    const king = g.check ? st.board.indexOf(st.turn + 'K') : -1, foes = g.check && round() ? E.checkers(st) : [];
     cells.forEach((b, sq) => {
       const p = st.board[sq], m = ms.find(x => x.to === sq && !x.stand), gone = !E.alive(sq, st.ring);
       let c = b.base;
       if (last && (last.move.from === sq || last.move.to === sq)) c += ' last';
       if (sq === king) c += ' check';
+      if (foes.includes(sq)) c += ' foe';
       if (sq === sel) c += ' sel';
       if (gone) c += ' gone';
       else if (warn && E.onEdge(sq, st.ring)) c += ' warn';
@@ -1347,6 +1426,7 @@ const Modes = (() => {
       b.className = c; b.disabled = gone;
       b.setAttribute('aria-label', E.name(sq) + (p ? ', ' + (p[0] === 'w' ? 'white ' : 'black ') + word(p) : '') + (m ? (m.fuse ? ', merge here' : m.drop ? ', can place here' : ', can move here') : ''));
     });
+    peeks.forEach(p => { p.el.className = cells[p.sq].className; });
   }
 
   function paintBars(res) {
@@ -1474,20 +1554,33 @@ const Modes = (() => {
   let drag = null;
   function cancelDrag() {
     if (drag?.el) { if (drag.hand) drag.el.remove(); else { drag.el.classList.remove('drag'); drag.el.style.transform = place(drag.sq); } }
-    drag = null;
+    drag = null; $('world').style.transform = '';
   }
   const board = $('board');
+  /** Tažení prázdného pole do strany otáčí kulatou šachovnicí: po celých sloupcích a zbytkem posunu. */
+  function pan(e) {
+    const dx = e.clientX - drag.x, c = board.clientWidth / 8, n = Math.round(dx / c);
+    if (!drag.moved && Math.abs(dx) < 7) return;
+    drag.moved = true;
+    if (spin !== ((drag.pan - n) & 7)) setSpin(drag.pan - n);
+    $('world').style.transform = `translateX(${dx - n * c}px)`;
+  }
+  function endPan() {
+    const w = $('world'), at = w.style.transform;
+    drag = null; w.style.transform = '';
+    if (!calm) w.animate?.([{ transform: at }, { transform: 'none' }], { duration: 140, easing: 'ease-out' });
+  }
   function squareFrom(e) {
-    const r = board.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 8), y = Math.floor((e.clientY - r.top) / r.height * 8);
-    if (x < 0 || x > 7 || y < 0 || y > 7) return null;
-    return boardFor === 'w' ? (7 - y) * 8 + x : y * 8 + 7 - x;
+    const r = board.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 8, y = Math.floor((e.clientY - r.top) / r.height * 8);
+    const over = round() ? 0.5 : 0; // za okrajem je vidět ještě půl sloupce
+    return x < -over || x >= 8 + over || y < 0 || y > 7 ? null : sqAt(Math.floor(x), y);
   }
   board.addEventListener('pointerdown', e => {
     if (e.target.closest('#ask') || !e.isPrimary || e.button) return;
     const sq = squareFrom(e), st = game().state;
     if (sq === null) return;
     const mine = canMove() && st.board[sq]?.[0] === st.turn;
-    drag = { sq, x: e.clientX, y: e.clientY, mine, el: null, id: e.pointerId };
+    drag = { sq, x: e.clientX, y: e.clientY, mine, el: null, id: e.pointerId, pan: round() && !mine ? spin : null };
     try { board.setPointerCapture(e.pointerId); } catch {}
   });
   const bars = [$('barTop'), $('barBottom')];
@@ -1500,7 +1593,9 @@ const Modes = (() => {
   bars.forEach(bar => bar.addEventListener('click', e => { const s = e.target.closest('.slot'); if (s && !s.disabled && e.detail === 0) tapHand(s.dataset.hand); }));
   const onDrag = (type, fn) => [board, ...bars].forEach(x => x.addEventListener(type, fn));
   onDrag('pointermove', e => {
-    if (!drag || e.pointerId !== drag.id || !drag.mine) return;
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.pan != null) { pan(e); return; }
+    if (!drag.mine) return;
     if (!drag.el) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
       const { sq, hand, x, y, id } = drag;
@@ -1513,6 +1608,7 @@ const Modes = (() => {
   });
   onDrag('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
+    if (drag.moved) { endPan(); return; }
     const d = drag, sq = squareFrom(e);
     if (!d.el) { drag = null; if (d.hand) tapHand(d.hand); else if (sq === d.sq) tap(sq); return; }
     const ms = sq === null ? [] : targets().filter(m => m.to === sq);
@@ -1521,6 +1617,10 @@ const Modes = (() => {
     dropped = true; commit(ms);
   });
   onDrag('pointercancel', () => { cancelDrag(); if (game()) render(); });
+  addEventListener('keydown', e => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || $('game').hidden || !round() || sheet.open) return;
+    setSpin(spin + (e.key === 'ArrowLeft' ? 1 : -1)); e.preventDefault();
+  });
   // Klávesnice a čtečky: click bez ukazatele
   $('squares').addEventListener('click', e => { const b = e.target.closest('.sq'); if (b && e.detail === 0) tap(+b.dataset.sq); });
 
@@ -1588,6 +1688,11 @@ const Modes = (() => {
       },
       swap(el, code) { el.innerHTML = P.svg(code); pop(el); },
       pop,
+      slide(el, dx, duration) {
+        const end = `translateX(${dx * 100}%)`;
+        el.style.transform = end;
+        if (!calm) el.animate([{ transform: 'none' }, { transform: end }], { duration, easing: 'ease-in-out' });
+      },
       alarm(el) { const c = cells.find(i => i.x === el.cell[0] && i.y === el.cell[1]); c.el.style.backgroundColor = 'var(--red)'; },
       sink(edge, riders) {
         const sorted = around([...edge], c => c.x - 2, c => c.y - 1);
@@ -1606,7 +1711,7 @@ const Modes = (() => {
   $('modes').innerHTML = Object.entries(Modes).map(([id, m]) => `<button data-mode="${id}">${m.name}</button>`).join('');
   $('modes').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { pickMode(b.dataset.mode); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } };
 
-  function startLocal(variant) { leave(); setHash(null); local = new E.Game(variant); shown = null; sel = null; wasOver = false; render(); }
+  function startLocal(variant) { leave(); setHash(null); local = new E.Game(variant); shown = null; sel = null; spin = 0; wasOver = false; render(); }
   function join(code) {
     const old = Room.State.load(store.get('room') || '');
     joinSince = Date.now();
