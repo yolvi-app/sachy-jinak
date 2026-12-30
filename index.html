@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="cs">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Šachy jinak</title>
-<meta name="description" content="Šachy s bláznivými pravidly pro dva. Pošli kamošovi odkaz a hrajte.">
+<title>Chess Remix</title>
+<meta name="description" content="Chess with wild rules for two. Send a friend the link and play.">
 <meta name="theme-color" content="#2753c4">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -147,36 +147,36 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 <body>
 
 <main id="home" class="screen" hidden>
-  <h1>Šachy jinak</h1>
-  <button id="demo" class="demo" aria-label="Ukázka: jezdec skočí na věž a spojí se v kancléře. Přehrát znovu."></button>
+  <h1>Chess Remix</h1>
+  <button id="demo" class="demo" aria-label="Demo: a knight jumps onto a rook and they merge into a chancellor. Play again."></button>
   <section class="pitch">
-    <h2>Fúze</h2>
-    <p>Vjeď svou figurkou na jinou svoji. Spojí se v jednu a ta umí táhnout jako obě.</p>
+    <h2>Fusion</h2>
+    <p>Move one of your pieces onto another. They merge into one that moves like both.</p>
   </section>
   <nav class="stack">
-    <button id="resume" class="btn main" hidden>Pokračovat ve hře</button>
-    <button id="invite" class="btn main">Pozvat kamoše</button>
+    <button id="resume" class="btn main" hidden>Resume game</button>
+    <button id="invite" class="btn main">Invite a friend</button>
     <form id="joinForm" class="join" autocomplete="off">
-      <label for="joinCode">Máš kód od kamoše?</label>
-      <div><input id="joinCode" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="11" placeholder="ABCD EFGH"><button class="btn">Připojit</button></div>
+      <label for="joinCode">Got a code from a friend?</label>
+      <div><input id="joinCode" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="11" placeholder="ABCD EFGH"><button class="btn">Join</button></div>
       <p id="joinError" role="alert"></p>
     </form>
     <div class="pair">
-      <button id="hotseat" class="link">Hrát ve dvou na jednom telefonu</button>
-      <button class="link" data-rules>Pravidla</button>
+      <button id="hotseat" class="link">Two players, one phone</button>
+      <button class="link" data-rules>Rules</button>
     </div>
   </nav>
 </main>
 
 <main id="lobby" class="screen" hidden>
-  <header class="top"><button class="icon" data-home aria-label="Domů"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="lobbyTitle"></h2></header>
+  <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="lobbyTitle"></h2></header>
   <div id="lobbyBody" class="stack lobby"></div>
 </main>
 
 <main id="game" class="screen" hidden>
-  <header class="top"><button class="icon" data-home aria-label="Domů"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Fúze</h2><button id="sound" class="icon" aria-label="Zvuk"></button><button class="icon" data-rules aria-label="Pravidla">?</button></header>
+  <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Fusion</h2><button id="sound" class="icon" aria-label="Sound"></button><button class="icon" data-rules aria-label="Rules">?</button></header>
   <div id="barTop" class="bar"></div>
-  <div id="board" class="board"><div id="squares" role="group" aria-label="Šachovnice"></div><div id="layer" class="layer"></div><div id="ask" class="ask" hidden></div></div>
+  <div id="board" class="board"><div id="squares" role="group" aria-label="Chessboard"></div><div id="layer" class="layer"></div><div id="ask" class="ask" hidden></div></div>
   <div id="barBottom" class="bar"></div>
   <p id="note" class="note" role="status"></p>
   <div id="actions" class="actions"></div>
@@ -860,11 +860,11 @@ const Pieces = (() => {
     RB: `<path ${f} d="M27 46h12v7h6v-7h10v7h6v-7h12v14l-6 5l2 12H31l2-12l-6-5z"/>` + mitre(a, 11, -1, .78) + `<path ${f} d="M27 46h12v7h6v-7h10v7h6v-7h12v14l-6 5l2 12H31l2-12l-6-5z"/>` + foot,
   };
   const WORDS = {
-    K: ['král', 'krále'], Q: ['dáma', 'dámu'], R: ['věž', 'věž'], B: ['střelec', 'střelce'], N: ['jezdec', 'jezdce'], P: ['pěšec', 'pěšce'],
-    RN: ['kancléř', 'kancléře'], BN: ['kardinál', 'kardinála'], QN: ['amazonka', 'amazonku'], RB: ['strážce', 'strážce'],
+    K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn',
+    RN: 'chancellor', BN: 'archbishop', QN: 'amazon', RB: 'guardian',
   };
   const MOVES = {
-    RN: 'táhne jako jezdec i věž', BN: 'táhne jako jezdec i střelec', QN: 'táhne jako jezdec i dáma', RB: 'táhne jako věž i střelec',
+    RN: 'moves like a knight and a rook', BN: 'moves like a knight and a bishop', QN: 'moves like a knight and a queen', RB: 'moves like a rook and a bishop',
   };
   /** SVG figurky podle kódu enginu, např. svg('wRN'). */
   const svg = code => `<svg class="piece ${code[0] === 'w' ? 'white' : 'black'}" viewBox="0 0 100 100" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ART[code.slice(1)]}</svg>`;
@@ -877,7 +877,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   const E = Engine, P = Pieces, $ = id => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cap = s => s[0].toUpperCase() + s.slice(1);
-  const word = (code, form = 0) => P.WORDS[code.slice(1)][form];
+  const word = code => P.WORDS[code.slice(1)];
 
   const store = {
     get(k) { try { return localStorage.getItem('sachy-jinak.' + k); } catch { return null; } },
@@ -930,7 +930,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   }
 
   /* ---------- Online ---------- */
-  const setHash = code => history.replaceState(null, '', code ? '#hra=' + code : location.pathname + location.search);
+  const setHash = code => history.replaceState(null, '', code ? '#game=' + code : location.pathname + location.search);
   function enter(state) {
     leave();
     room = state; local = null; shown = null; sel = null; wasOver = !!room.result;
@@ -943,9 +943,9 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     leave(); local = null; sel = null; setHash(null);
     const old = savedRoom();
     $('resume').hidden = !old;
-    $('resume').textContent = old && !old.ready && old.role === 'h' ? 'Zpátky k pozvánce' : 'Pokračovat ve hře';
+    $('resume').textContent = old && !old.ready && old.role === 'h' ? 'Back to your invite' : 'Resume game';
     $('invite').classList.toggle('main', !old);
-    document.title = 'Šachy jinak';
+    document.title = 'Chess Remix';
     show('home');
   }
   function savedRoom() {
@@ -954,7 +954,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   }
   const push = () => { save(); net.publish(); render(true); };
 
-  const link = () => location.href.split('#')[0] + '#hra=' + room.code;
+  const link = () => location.href.split('#')[0] + '#game=' + room.code;
   const onWeb = () => /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
   const pretty = c => c.slice(0, 4) + ' ' + c.slice(4);
 
@@ -973,30 +973,30 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     show('lobby');
     if (key === lobbyKey && $('lobbyBody').firstChild) return;
     lobbyKey = key;
-    $('lobbyTitle').textContent = host ? 'Pozvi kamoše' : 'Připojuju se';
+    $('lobbyTitle').textContent = host ? 'Invite a friend' : 'Joining';
     const body = $('lobbyBody');
     if (!host) {
       body.innerHTML = `<div class="code">${pretty(room.code)}</div><p>${
-        !net.connected ? 'Navazuju spojení. Potřebuješ internet.'
-          : slow ? 'Hru s tímhle kódem nevidím. Zkontroluj kód a popros kamoše, ať má hru otevřenou.' : 'Hledám hru s tímhle kódem.'}</p>`;
+        !net.connected ? 'Connecting. You need to be online.'
+          : slow ? 'Can’t find a game with this code. Check the code and ask your friend to keep the game open.' : 'Looking for the game with this code.'}</p>`;
       return;
     }
     body.innerHTML = `<div class="code">${pretty(room.code)}</div>
       ${onWeb() ? '<button class="btn main" id="share"></button>' : ''}
-      <p>${onWeb() ? 'Pošli odkaz, nebo kamošovi nadiktuj kód.' : 'Hra teď běží jen z tohohle počítače, takže odkaz by kamošovi nefungoval. Kód funguje každému, kdo má tuhle hru otevřenou.'}
-      Partie začne sama, jakmile se připojí. Barvy se losují.</p>
-      ${net.connected ? '' : '<p>Navazuju spojení. Potřebuješ internet.</p>'}`;
+      <p>${onWeb() ? 'Send the link or tell your friend the code.' : 'This copy runs only on this computer, so a link would not work for your friend. The code works for anyone who has the game open.'}
+      The game starts as soon as they join. Colors are random.</p>
+      ${net.connected ? '' : '<p>Connecting. You need to be online.</p>'}`;
     const b = $('share');
     if (!b) return;
-    b.textContent = navigator.share ? 'Poslat odkaz' : 'Zkopírovat odkaz';
+    b.textContent = navigator.share ? 'Send link' : 'Copy link';
     b.onclick = async () => {
       const url = link();
       if (navigator.share) {
-        try { await navigator.share({ title: 'Šachy jinak', text: 'Zahraj si se mnou Fúzi, šachy se spojováním figurek:', url }); return; }
+        try { await navigator.share({ title: 'Chess Remix', text: 'Play Fusion with me, chess where pieces merge:', url }); return; }
         catch (e) { if (e.name === 'AbortError') return; }
       }
-      b.textContent = (await copy(url)) ? 'Odkaz zkopírovaný' : 'Kopírování nejde, nadiktuj kód';
-      setTimeout(() => { if (b.isConnected) b.textContent = 'Zkopírovat odkaz'; }, 2500);
+      b.textContent = (await copy(url)) ? 'Link copied' : 'Copying failed, share the code';
+      setTimeout(() => { if (b.isConnected) b.textContent = 'Copy link'; }, 2500);
     };
   }
 
@@ -1081,7 +1081,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
       if (res && live) sound.end();
     }
     paintSquares(); paintBars(res); paintNote(res); paintActions(res);
-    document.title = room && room.myTurn ? 'Jsi na tahu – Šachy jinak' : 'Šachy jinak';
+    document.title = room && room.myTurn ? 'Your move – Chess Remix' : 'Chess Remix';
   }
 
   const targets = () => (sel !== null && canMove() ? game().legal.filter(m => m.from === sel) : []);
@@ -1096,7 +1096,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
       if (sq === sel) c += ' sel';
       if (m) c += m.fuse ? ' merge' : p || m.ep ? ' hit' : ' to';
       b.className = c;
-      b.setAttribute('aria-label', E.name(sq) + (p ? ', ' + (p[0] === 'w' ? 'bílý ' : 'černý ') + word(p) : '') + (m ? (m.fuse ? ', spojit' : ', sem jde táhnout') : ''));
+      b.setAttribute('aria-label', E.name(sq) + (p ? ', ' + (p[0] === 'w' ? 'white ' : 'black ') + word(p) : '') + (m ? (m.fuse ? ', merge here' : ', can move here') : ''));
     });
   }
 
@@ -1107,10 +1107,10 @@ if (typeof module !== 'undefined') module.exports = Pieces;
       $(id).className = 'bar' + (!res && turn === c ? ' turn' : '');
       $(id).innerHTML = `<div class="face">${P.svg(c + 'K')}</div><div class="who">${who}${sub ? `<small>${sub}</small>` : ''}</div><div class="taken">${taken(c)}</div>`;
     };
-    const names = { w: 'Bílý', b: 'Černý' };
+    const names = { w: 'White', b: 'Black' };
     if (room) {
-      bar('barTop', E.other(low), 'Soupeř', net.peerOnline ? 'je ve hře' : 'teď není ve hře');
-      bar('barBottom', low, 'Ty', '');
+      bar('barTop', E.other(low), 'Opponent', net.peerOnline ? 'online' : 'away right now');
+      bar('barBottom', low, 'You', '');
     } else {
       bar('barTop', 'b', names.b, ''); bar('barBottom', 'w', names.w, '');
     }
@@ -1123,41 +1123,41 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   function paintNote(res) {
     const g = game(), st = g.state;
     let t = '';
-    if (room && room.superseded) t = 'Tuhle hru máš otevřenou ještě jinde.';
+    if (room && room.superseded) t = 'This game is also open somewhere else.';
     else if (res) t = '';
-    else if (room && !net.connected) t = 'Jsi bez internetu. Tah se odešle, jakmile se spojení vrátí.';
-    else if (room && room.drawFromPeer && !room.drawOffered) t = 'Soupeř nabízí remízu.';
+    else if (room && !net.connected) t = 'You’re offline. Your move will be sent when the connection is back.';
+    else if (room && room.drawFromPeer && !room.drawOffered) t = 'Your opponent offers a draw.';
     else if (sel !== null && st.board[sel]) {
       t = describe(st.board[sel]);
-      if (targets().some(m => m.fuse)) t += ' Na zeleném poli se spojí.';
-      else if (canMove() && st.board[sel][0] === st.turn && !targets().length) t += ' Teď nemá kam táhnout.';
+      if (targets().some(m => m.fuse)) t += ' Merges on the green square.';
+      else if (canMove() && st.board[sel][0] === st.turn && !targets().length) t += ' It has no moves right now.';
     } else {
-      const who = room ? (room.myTurn ? 'Jsi na tahu.' : 'Táhne soupeř.') : st.turn === 'w' ? 'Táhne bílý.' : 'Táhne černý.';
-      t = (g.check ? 'Šach! ' : '') + who;
-      if (room && room.drawOffered) t = 'Nabídka remízy odeslaná. ' + who;
+      const who = room ? (room.myTurn ? 'Your move.' : 'Opponent’s move.') : st.turn === 'w' ? 'White to move.' : 'Black to move.';
+      t = (g.check ? 'Check! ' : '') + who;
+      if (room && room.drawOffered) t = 'Draw offer sent. ' + who;
     }
     $('note').textContent = t;
     $('note').hidden = !t;
   }
 
   const WHY = {
-    mate: 'Šach mat.', stalemate: 'Pat, hráč na tahu nemá kam táhnout.', material: 'Na mat už nezbylo dost figurek.',
-    repetition: 'Stejná pozice nastala potřetí.', fifty: '50 tahů bez braní, fúze a tahu pěšcem.', agreed: 'Dohodli jste se.',
+    mate: 'Checkmate.', stalemate: 'Stalemate, the player to move has no legal moves.', material: 'Not enough pieces left for checkmate.',
+    repetition: 'The same position came up three times.', fifty: '50 moves without a capture, a merge or a pawn move.', agreed: 'Agreed by both players.',
   };
   function paintActions(res) {
     const box = $('actions'), parts = [];
-    if (room && room.superseded) parts.push('<button class="btn main" data-do="take">Hrát tady</button>');
+    if (room && room.superseded) parts.push('<button class="btn main" data-do="take">Play here</button>');
     else if (res) {
-      const head = !res.winner ? 'Remíza' : room ? (res.winner === room.color ? 'Výhra!' : 'Prohra') : res.winner === 'w' ? 'Vyhrál bílý' : 'Vyhrál černý';
-      const why = res.why === 'resign' ? (room && res.winner === room.color ? 'Soupeř partii vzdal.' : 'Partie vzdaná.') : WHY[res.why];
-      parts.push(`<h3>${head}</h3><p>${why}${room && room.peerAgain && !room.again ? ' Soupeř chce odvetu.' : ''}</p>`);
-      parts.push(room && room.again ? '<button class="btn main" disabled>Čekám na soupeře</button>' : '<button class="btn main" data-do="again">Odveta</button>');
-      parts.push('<button class="btn" data-do="home">Domů</button>');
+      const head = !res.winner ? 'Draw' : room ? (res.winner === room.color ? 'You win!' : 'You lose') : res.winner === 'w' ? 'White wins' : 'Black wins';
+      const why = res.why === 'resign' ? (room && res.winner === room.color ? 'Your opponent resigned.' : 'You resigned.') : WHY[res.why];
+      parts.push(`<h3>${head}</h3><p>${why}${room && room.peerAgain && !room.again ? ' Your opponent wants a rematch.' : ''}</p>`);
+      parts.push(room && room.again ? '<button class="btn main" disabled>Waiting for opponent</button>' : '<button class="btn main" data-do="again">Rematch</button>');
+      parts.push('<button class="btn" data-do="home">Home</button>');
     } else if (room) {
-      if (room.drawFromPeer && !room.drawOffered) parts.push('<button class="btn main" data-do="draw">Přijmout remízu</button>');
-      else parts.push(`<button class="btn" data-do="draw"${room.drawOffered ? ' disabled' : ''}>Nabídnout remízu</button>`);
-      parts.push('<button class="btn" data-do="resign">Vzdát</button>');
-    } else parts.push('<button class="btn" data-do="restart">Začít znovu</button>');
+      if (room.drawFromPeer && !room.drawOffered) parts.push('<button class="btn main" data-do="draw">Accept draw</button>');
+      else parts.push(`<button class="btn" data-do="draw"${room.drawOffered ? ' disabled' : ''}>Offer draw</button>`);
+      parts.push('<button class="btn" data-do="resign">Resign</button>');
+    } else parts.push('<button class="btn" data-do="restart">Start over</button>');
     const html = parts.join('');
     if (box.last !== html) { box.last = html; box.innerHTML = html; }
   }
@@ -1168,8 +1168,8 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     if (what === 'take') { room.takeOver(); push(); }
     if (what === 'draw') { room.offerDraw(); push(); }
     if (what === 'again') { if (room) { room.rematch(); push(); } else startLocal(); }
-    if (what === 'resign' && await confirmSheet('Vzdát partii?', 'Soupeř vyhraje.', 'Vzdát')) { if (room && !room.result) { room.giveUp(); push(); } }
-    if (what === 'restart' && (!local.moves.length || await confirmSheet('Začít znovu?', 'Rozehraná partie zmizí.', 'Začít znovu'))) startLocal();
+    if (what === 'resign' && await confirmSheet('Resign this game?', 'Your opponent will win.', 'Resign')) { if (room && !room.result) { room.giveUp(); push(); } }
+    if (what === 'restart' && (!local.moves.length || await confirmSheet('Start over?', 'The current game will be lost.', 'Start over'))) startLocal();
   });
 
   /* ---------- Tahy ---------- */
@@ -1198,7 +1198,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   }
   function askFuse(m) {
     const b = game().state.board, box = $('ask'), k = E.fusionOf(b[m.from], b[m.to]);
-    box.innerHTML = `<button class="btn fuse">${P.svg(b[m.from][0] + k)}Spojit</button><button class="btn">Vybrat ${word(b[m.to], 1)}</button>`;
+    box.innerHTML = `<button class="btn fuse">${P.svg(b[m.from][0] + k)}Merge</button><button class="btn">Select ${word(b[m.to])}</button>`;
     box.hidden = false;
     const [x, y] = xy(m.to), cell = $('board').clientWidth / 8, w = box.offsetWidth;
     box.style.left = Math.max(4, Math.min($('board').clientWidth - w - 4, (x + 0.5) * cell - w / 2)) + 'px';
@@ -1272,19 +1272,19 @@ if (typeof module !== 'undefined') module.exports = Pieces;
     else if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) closeSheet();
   });
   const confirmSheet = (title, text, yes) => openSheet('confirm',
-    `<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn main" data-v="yes">${yes}</button><button class="btn" data-v="">Hrát dál</button></div>`);
+    `<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn main" data-v="yes">${yes}</button><button class="btn" data-v="">Keep playing</button></div>`);
   const promoSheet = c => openSheet('promo',
-    `<h2>V co se pěšec promění?</h2><div class="promo">${['Q', 'R', 'B', 'N'].map(k => `<button data-v="${k}">${P.svg(c + k)}${cap(P.WORDS[k][0])}</button>`).join('')}</div>`);
+    `<h2>Promote your pawn to</h2><div class="promo">${['Q', 'R', 'B', 'N'].map(k => `<button data-v="${k}">${P.svg(c + k)}${cap(P.WORDS[k])}</button>`).join('')}</div>`);
   function rulesSheet() {
-    const row = (a, b, k) => `<div><span>${P.svg('w' + a)}</span><span>+</span><span>${P.svg('w' + b)}</span><span>=</span><span>${P.svg('w' + k)}</span><p>${cap(P.WORDS[k][0])}<small>${P.MOVES[k]}</small></p></div>`;
-    openSheet('rules', `<h2>Jak se hraje Fúze</h2>
-      <p>Platí normální šachy a vyhrává šach mat. Navíc můžeš svou figurkou vjet na jinou svoji a tím je spojit. Je to tvůj celý tah.</p>
-      <h3>Co jde spojit</h3>
+    const row = (a, b, k) => `<div><span>${P.svg('w' + a)}</span><span>+</span><span>${P.svg('w' + b)}</span><span>=</span><span>${P.svg('w' + k)}</span><p>${cap(P.WORDS[k])}<small>${P.MOVES[k]}</small></p></div>`;
+    openSheet('rules', `<h2>How to play Fusion</h2>
+      <p>Normal chess rules apply and checkmate wins. You can also move one of your pieces onto another to merge them. That uses your whole turn.</p>
+      <h3>What can merge</h3>
       <div class="recipes">${row('N', 'R', 'RN')}${row('N', 'B', 'BN')}${row('N', 'Q', 'QN')}${row('R', 'B', 'RB')}</div>
-      <h3>Na co si dát pozor</h3>
-      <ul><li>Když ti soupeř spojenou figurku sebere, přijdeš o obě.</li><li>Spojená figurka už se nedá rozdělit ani spojit s další.</li>
-      <li>Král a pěšci se nespojují.</li><li>Dáma s věží nebo střelcem spojit nejde, nic nového by neuměla.</li><li>Věž, která se spojila, už nemůže do rošády.</li></ul>
-      <div class="stack"><button class="btn main" data-v="">Jasně</button></div>`);
+      <h3>Watch out</h3>
+      <ul><li>If your opponent captures a merged piece, you lose both.</li><li>A merged piece can’t split or merge again.</li>
+      <li>Kings and pawns can’t merge.</li><li>A queen can’t merge with a rook or a bishop, because it would gain nothing new.</li><li>A rook that has merged can’t castle.</li></ul>
+      <div class="stack"><button class="btn main" data-v="">Got it</button></div>`);
   }
 
   /* ---------- Domů ---------- */
@@ -1323,8 +1323,8 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   $('demo').onclick = playDemo;
   $('joinForm').onsubmit = e => {
     e.preventDefault();
-    const raw = $('joinCode').value, code = Room.cleanCode((raw.match(/hra=([^&\s]+)/) || [, raw])[1]);
-    $('joinError').textContent = code ? '' : 'Kód má 8 znaků, třeba K7PM 4XQ9. Nuly, jedničky a písmena O a I v něm nejsou.';
+    const raw = $('joinCode').value, code = Room.cleanCode((raw.match(/game=([^&\s]+)/) || [, raw])[1]);
+    $('joinError').textContent = code ? '' : 'Codes have 8 characters, like K7PM 4XQ9. They never use 0, 1, O or I.';
     if (code) { $('joinCode').blur(); join(code); }
   };
   document.addEventListener('click', e => {
@@ -1334,7 +1334,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
 
   const paintSound = () => {
     $('sound').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/>${sound.on ? '<path d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg>`;
-    $('sound').setAttribute('aria-label', sound.on ? 'Vypnout zvuk' : 'Zapnout zvuk');
+    $('sound').setAttribute('aria-label', sound.on ? 'Mute sound' : 'Turn sound on');
   };
   $('sound').onclick = () => { sound.toggle(); paintSound(); };
 
@@ -1347,7 +1347,7 @@ if (typeof module !== 'undefined') module.exports = Pieces;
   addEventListener('online', () => net?.wake());
   addEventListener('hashchange', () => { const c = hashCode(); if (c && c !== room?.code) join(c); });
   setInterval(() => { if (room && !room.ready) render(); }, 3000);
-  const hashCode = () => Room.cleanCode((location.hash.match(/hra=([^&]+)/) || [])[1]);
+  const hashCode = () => Room.cleanCode((location.hash.match(/game=([^&]+)/) || [])[1]);
 
   paintSound();
   const code = hashCode();
