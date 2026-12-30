@@ -175,11 +175,26 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 .recipes > div { display: grid; grid-template-columns: 40px 14px 40px 14px 56px 1fr; align-items: center; background: var(--dark); border-radius: 12px; padding: 6px 10px; font-weight: 800; }
 .recipes > div > span { text-align: center; } .recipes small { display: block; font-weight: 500; font-size: 14px; line-height: 1.2; } .recipes p { margin: 0 0 0 10px; line-height: 1.15; }
 .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.promo.price { margin-top: 14px; } .promo.price div { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; text-align: center; line-height: 1.2; } .price .piece { height: auto; aspect-ratio: 1; }
 .promo button { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; }
+
+/* Stavění armády: každý kousek pásku je jedna figurka, dlouhý podle své ceny */
+.left { padding: 6px 16px 10px; font-size: 40px; font-weight: 900; line-height: 1; letter-spacing: -.01em; }
+.meter { display: flex; margin: 0 16px 18px; height: 16px; border-radius: 5px; overflow: hidden; background: var(--deep); }
+.meter i { background: var(--paper); box-shadow: inset -2px 0 0 var(--blue); } .meter i.now { background: var(--yellow); }
+.ranks { display: grid; grid-template-columns: repeat(8, 1fr); }
+.ranks .sq { aspect-ratio: 1; padding: 4.4%; } .ranks .sq:disabled { cursor: default; }
+#buildNote { padding-bottom: 12px; }
+.shop { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 16px; }
+.shop button { background: var(--dark); color: var(--ink); border-radius: 12px; padding: 4px 4px 9px; font-size: 16px; font-weight: 600; line-height: 1.15; }
+.shop .piece { width: min(100%, 72px); height: auto; aspect-ratio: 1; margin: 0 auto 2px; } .shop b { display: block; font-size: min(17px, 4.5vw); font-weight: 800; white-space: nowrap; }
+.shop button:disabled { opacity: .4; }
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 16px 18px; }
+.tools button { min-height: 44px; border-radius: 12px; background: var(--deep); font-size: min(16px, 4.6vw); font-weight: 700; } .tools button:disabled { opacity: .45; }
 
 /* Tažená figurka u kraje displeje nesmí zvětšit stránku */
 @media (max-width: 600px) { #game { overflow: clip; } }
-@media (max-height: 640px) { h1 { font-size: 36px; } #home h1 { padding: 14px 16px 10px; } .pitch { padding: 12px 16px; } .modes { padding-bottom: 10px; } }
+@media (max-height: 640px) { h1 { font-size: 36px; } .left { font-size: 32px; padding-top: 0; } .meter { margin-bottom: 12px; } .shop .piece { width: 48px; } .tools { padding-bottom: 12px; } #home h1 { padding: 14px 16px 10px; } .pitch { padding: 12px 16px; } .modes { padding-bottom: 10px; } }
 @media (prefers-reduced-motion: reduce) { .warn::before { opacity: .5; } *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -208,6 +223,17 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 <main id="lobby" class="screen" hidden>
   <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="lobbyTitle"></h2></header>
   <div id="lobbyBody" class="stack lobby"></div>
+</main>
+
+<main id="build" class="screen" hidden>
+  <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="buildTitle"></h2><button class="icon" data-rules aria-label="Rules">?</button></header>
+  <p id="left" class="left" role="status"></p>
+  <div id="meter" class="meter" aria-hidden="true"></div>
+  <div id="ranks" class="ranks" role="group" aria-label="Your army"></div>
+  <p id="buildNote" class="note" role="status"></p>
+  <div id="shop" class="shop" role="group" aria-label="Pieces"></div>
+  <div id="tools" class="tools"><button data-tool="remove">Remove</button><button data-tool="clear">Clear</button><button data-tool="random">Random</button><button data-tool="classic">Classic</button></div>
+  <div class="stack"><button id="ready" class="btn main"></button></div>
 </main>
 
 <main id="game" class="screen" hidden>
@@ -242,6 +268,8 @@ const Engine = (() => {
     recruit: { drops: true },
     // Sloupce a a h spolu sousedí, šachovnice je válec.
     round: { wrap: true },
+    // Každý si zadní řadu poskládá sám za tolik bodů, kolik stojí ta normální.
+    army: { army: 31 },
   };
 
   // Spojit jde jen to, co figurce opravdu přidá nový pohyb (dáma + věž by bylo k ničemu).
@@ -282,7 +310,31 @@ const Engine = (() => {
     return st;
   }
 
-  const initial = variant => fromFen(START, variant);
+  /* Vlastní armáda: 8 znaků podle sloupců a–h, král vždycky na e, '.' = prázdné pole. */
+  const COST = { Q: 9, R: 5, B: 3, N: 3, K: 0, '.': 0 }, CLASSIC = 'RNBQKBNR';
+  const armyCost = a => [...a].reduce((n, k) => n + COST[k], 0);
+  const validArmy = a => typeof a === 'string' && /^[QRBN.]{4}K[QRBN.]{3}$/.test(a) && armyCost(a) <= VARIANTS.army.army;
+  /** Náhodná armáda: přidává a vylepšuje, dokud na něco zbývají body. */
+  function randomArmy(rand = Math.random) {
+    const a = [...'....K...'];
+    for (;;) {
+      const left = VARIANTS.army.army - armyCost(a), ups = [];
+      a.forEach((k, i) => { if (k !== 'K') for (const n of 'QRBN') if (COST[n] > COST[k] && COST[n] - COST[k] <= left) ups.push([i, n]); });
+      if (!ups.length) return a.join('');
+      const [i, n] = ups[Math.floor(rand() * ups.length)];
+      a[i] = n;
+    }
+  }
+
+  /** Začátek partie; armies = { w, b } jen u Vlastní armády. */
+  function initial(variant, armies) {
+    const st = fromFen(START, variant);
+    if (!armies) return st;
+    for (const [c, row] of [['w', 0], ['b', 56]]) [...armies[c]].forEach((k, f) => { st.board[row + f] = k === '.' ? null : c + k; });
+    // Rošáda jen s věží, která začala v rohu.
+    st.castle = [['K', 7, 'wR'], ['Q', 0, 'wR'], ['k', 63, 'bR'], ['q', 56, 'bR']].map(([c, sq, p]) => (st.board[sq] === p ? c : '')).join('');
+    return st;
+  }
 
   // ring = kolik okrajů už spadlo; hraje se na polích s oběma souřadnicemi ring až 7 - ring.
   const alive = (sq, ring) => Math.min(sq & 7, sq >> 3) >= ring && Math.max(sq & 7, sq >> 3) <= 7 - ring;
@@ -503,14 +555,14 @@ const Engine = (() => {
       return m;
     }
     /** Nová partie ze seznamu tahů; null, když je některý tah nelegální. */
-    static replay(variant, moves) {
-      const g = new Game(variant);
+    static replay(variant, moves, start) {
+      const g = new Game(variant, start);
       for (const m of moves) if (!g.play(m)) return null;
       return g;
     }
   }
 
-  return { VARIANTS, HAND, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, checkers, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
+  return { VARIANTS, COST, CLASSIC, armyCost, validArmy, randomArmy, HAND, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, checkers, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -741,7 +793,31 @@ const Room = (() => {
       Object.assign(this, { code, role, variant, first, id: random(10), join: now, claim: now });
       this.rev = 0; this.no = 1; this.draw = null; this.resign = false; this.again = false;
       this.peer = null; this.superseded = false;
-      this.game = variant ? new Eng.Game(variant) : null;
+      this.army = null; this.foe = null; // Vlastní armáda: moje a soupeřova řada pro tuhle partii
+      this.game = this._start();
+    }
+
+    get _builds() { return !!this.variant && !!Eng.VARIANTS[this.variant].army; }
+    get _setup() { return this._builds ? Eng.initial(this.variant, { [this.color]: this.army, [Eng.other(this.color)]: this.foe }) : undefined; }
+    /** Čistá partie. U Vlastní armády vznikne, až když jsou známé obě řady. */
+    _start(moves = []) {
+      if (!this.variant || (this._builds && !(this.army && this.foe))) return null;
+      return Eng.Game.replay(this.variant, moves, this._setup);
+    }
+    /** Hráči se našli, ale ještě si staví armádu. */
+    get mustering() { return !!(this.peer && this._builds && !this.game); }
+    /** Potvrdí moji armádu; pak už pro tuhle partii nejde změnit. */
+    enlist(army) {
+      if (!this.mustering || this.army || !Eng.validArmy(army)) return false;
+      this.army = army; this.game = this._start(); this._changed();
+      return true;
+    }
+    /** Armády ze zprávy. Co o mojí řadě už ví protihráč, platí (třeba po návratu na jiném telefonu);
+     *  jeho řadu beru podle toho, co poslal jako první. */
+    _meet(m) {
+      const mine = Eng.validArmy(m.o) ? m.o : this.army, foe = this.foe || (Eng.validArmy(m.l) ? m.l : null);
+      if (mine === this.army && foe === this.foe) return;
+      this.army = mine; this.foe = foe; this.game = this._start(); this._changed();
     }
 
     get color() { // v každé další partii se barvy prohodí
@@ -765,7 +841,7 @@ const Room = (() => {
     }
     get myTurn() { return this.ready && !this.result && this.game.state.turn === this.color; }
     get drawOffered() { return !this.result && this.draw === this.game?.moves.length; }
-    get drawFromPeer() { return !this.result && !!this.peerNow && this.peerNow.d === this.game.moves.length; }
+    get drawFromPeer() { return !this.result && !!this.peerNow && !!this.game && this.peerNow.d === this.game.moves.length; }
     get peerAgain() { return !!(this.peerNow && this.peerNow.a); }
 
     _changed() { this.rev++; }
@@ -784,7 +860,8 @@ const Room = (() => {
 
     _newGame(no) {
       this.no = no; this.draw = null; this.resign = false; this.again = false;
-      this.game = new Eng.Game(this.variant);
+      this.army = null; this.foe = null;
+      this.game = this._start();
     }
     _advance() {
       if (this.result && this.again && this.peerAgain) { this._newGame(this.no + 1); this._changed(); }
@@ -796,7 +873,7 @@ const Room = (() => {
       if (mine.every((m, i) => m === theirs[i])) {
         for (const m of theirs.slice(mine.length)) if (!this.game.play(m)) break;
       } else {
-        const g = Eng.Game.replay(this.variant, theirs);
+        const g = this._start(theirs);
         if (g) this.game = g;
       }
     }
@@ -809,11 +886,12 @@ const Room = (() => {
       if (this.role === 'g') {
         if (!Eng.VARIANTS[m.x] || (m.f !== 'w' && m.f !== 'b')) return false;
         if (this.variant !== m.x || this.first !== m.f) {
-          this.variant = m.x; this.first = m.f; this.game = new Eng.Game(m.x);
+          this.variant = m.x; this.first = m.f; this.army = null; this.foe = null; this.game = this._start();
         }
       }
       this.peer = m;
       if (m.g > this.no) { this._newGame(m.g); this._changed(); }
+      if (this._builds && m.g === this.no) this._meet(m);
       const known = this.game ? this.game.moves.length : 0;
       if (this.game && m.g === this.no) this._adopt(m.m);
       // Nové tahy hned zopakuju pod svým jménem: na serveru pak leží celá partie dvakrát.
@@ -828,7 +906,11 @@ const Room = (() => {
       if (m.id === this.id) {
         if (m.s <= this.rev) return false;
         this.rev = m.s; // tahle hra už běžela dál v jiném okně
-        if (this.game && m.g > this.no) this._newGame(m.g);
+        if (this.variant && m.g > this.no) this._newGame(m.g);
+        if (this._builds && m.g === this.no && !this.game) {
+          this.army = this.army || (Eng.validArmy(m.l) ? m.l : null); this.foe = this.foe || (Eng.validArmy(m.o) ? m.o : null);
+          this.game = this._start();
+        }
         if (this.game && m.g === this.no) this._adopt(m.m);
         return true;
       }
@@ -846,6 +928,7 @@ const Room = (() => {
       return {
         v: 1, id: this.id, j: this.join, s: this.rev, g: this.no, x: this.variant, f: this.first,
         m: this.game ? this.game.moves.join(' ') : '', d: this.draw, r: this.resign, a: this.again,
+        ...(this._builds && { l: this.army, o: this.foe }),
       };
     }
     save() { return JSON.stringify({ code: this.code, role: this.role, me: this.message(), peer: this.peer }); }
@@ -856,7 +939,10 @@ const Room = (() => {
         if (me.x && !Eng.VARIANTS[me.x]) return null;
         const st = new State({ code, role, variant: me.x, first: me.f });
         Object.assign(st, { id: me.id, join: me.j, claim: 0, rev: me.s, no: me.g, draw: me.d, resign: me.r, again: me.a, peer: isMsg(peer) ? peer : null });
-        if (me.x) { st.game = Eng.Game.replay(me.x, me.m ? me.m.split(' ') : []); if (!st.game) return null; }
+        if (Eng.validArmy(me.l)) st.army = me.l;
+        if (Eng.validArmy(me.o)) st.foe = me.o;
+        st.game = st._start(me.m ? me.m.split(' ') : []);
+        if (!st.game && me.m) return null;
         return st;
       } catch { return null; }
     }
@@ -884,7 +970,7 @@ const Net = (() => {
     let acked = -1, sentAt = 0, seen = 0, bye = false, stopped = false, wasOnline = false, resend = 0;
 
     const links = servers.map(server => connect(server, Object.keys(slots), {
-      up() { onStatus(); setTimeout(() => { if (!stopped) { publish(); ping(); } }, 300); },
+      up() { onStatus(); setTimeout(() => { if (!stopped) { publish(); ping(false, true); } }, 300); },
       down() { onStatus(); },
       message,
     }));
@@ -896,9 +982,10 @@ const Net = (() => {
       const rev = state.rev, data = box.seal(me, state.message());
       for (const l of links) l.publish(box.topic + '/' + me, data, { retain: true, onAck: () => { if (rev > acked) { acked = rev; onStatus(); } } });
     }
-    function ping(gone = false) {
+    /** ask = právě jsem přišel, ozvi se hned, ať nečekám na další pravidelný pozdrav. */
+    function ping(gone = false, ask = false) {
       if (state.superseded) return;
-      const data = box.seal('p' + me, { id: state.id, k: state.peer ? state.peer.s : -1, pid: state.peer ? state.peer.id : null, bye: gone });
+      const data = box.seal('p' + me, { id: state.id, k: state.peer ? state.peer.s : -1, pid: state.peer ? state.peer.id : null, bye: gone, ask });
       for (const l of links) l.publish(box.topic + '/p' + me, data);
     }
     function present() {
@@ -923,7 +1010,9 @@ const Net = (() => {
       } else if (slot === 'p' + foe) {
         if (state.peer && m.id !== state.peer.id && m.pid !== state.id) return; // starší okno protihráče
         if (m.bye) { bye = true; wasOnline = false; onStatus(); return; }
+        const known = wasOnline;
         present();
+        if (m.ask && known) ping();
         // Protihráč hlásí, co ode mě naposledy viděl. Když je to staré, pošlu to znovu.
         if (m.pid !== state.id || m.k < state.rev) {
           clearTimeout(resend);
@@ -1108,6 +1197,26 @@ const Modes = (() => {
         <h3>Watch out</h3>
         ${list(['Your king can be attacked from both sides, even in the corner.', 'A king and one rook usually can’t force checkmate here, because the other king just keeps walking around. A king and a queen can.'])}`,
     },
+    army: {
+      name: 'Custom Army',
+      pitch: 'You both get 31 points to build your own back row. Three queens? Seven knights? Your choice.',
+      share: 'Play Custom Army with me, chess where you build your own army:',
+      quiet: 'a capture or a pawn move',
+      demoLabel: 'Demo: the pieces in the back row change one by one until there are three queens. Play again.',
+      async demo(s) {
+        const row = ['R', 'B', 'K', 'B', 'N'].map((k, x) => { s.piece('wP', x, 1); return s.piece('w' + k, x, 2); });
+        for (const [wait, x, k] of [[1000, 0, 'Q'], [420, 1, 'Q'], [420, 3, 'Q']]) {
+          if (!await s.wait(wait)) return;
+          s.swap(row[x], 'w' + k);
+        }
+      },
+      rules: () => `<p>Normal chess rules apply and checkmate wins. But first, you each spend 31 points on your own back row.</p>
+        <div class="promo price">${['Q', 'R', 'B', 'N'].map(k => `<div>${P.svg('w' + k)}${cap(P.WORDS[k])}<br>${Engine.COST[k]} points</div>`).join('')}</div>
+        <h3>How to build</h3>
+        ${list(['Your king and pawns are always there and cost nothing.', 'Fill the other 7 squares any way you like, or leave some of them empty.', 'Your opponent can’t see your army until you’re both ready. After that you can’t change it.'])}
+        <h3>Watch out</h3>
+        ${list(['You can castle only with a rook that starts in a corner.', 'A few strong pieces can’t guard everything. An army of queens leaves gaps.', 'After a rematch you swap colors and both build again.'])}`,
+    },
   };
 })();
 
@@ -1146,6 +1255,7 @@ const Modes = (() => {
       place() { tone(150, 90, 0, 0.14, 0.5); tone(520, 700, 0.05, 0.12, 0.16); },
       fuse() { tone(220, 440, 0, 0.2, 0.22); tone(660, 440, 0, 0.2, 0.22); tone(880, 880, 0.2, 0.35, 0.2, 'sine'); },
       fall() { tone(170, 38, 0.26, 0.9, 0.5, 'sawtooth'); tone(90, 30, 0.3, 1.1, 0.4); },
+      march() { for (let i = 0; i < 8; i++) tone(200 + i * 32, 110 + i * 16, 0.25 + i * 0.09, 0.09, 0.3); },
       check() { tone(740, 740, 0.08, 0.1, 0.2); tone(980, 980, 0.2, 0.16, 0.2); },
       end() { [392, 523, 659].forEach((f, i) => tone(f, f, 0.15 + i * 0.13, 0.4, 0.2)); },
     };
@@ -1164,7 +1274,7 @@ const Modes = (() => {
   const bottom = () => (room && room.color) || 'w';
   const save = () => { if (room) store.set('room', room.save()); };
 
-  const SCREENS = ['home', 'lobby', 'game'];
+  const SCREENS = ['home', 'lobby', 'build', 'game'];
   function show(id) {
     if (!$(id).hidden) return;
     SCREENS.forEach(s => { $(s).hidden = s !== id; });
@@ -1181,12 +1291,12 @@ const Modes = (() => {
     net = Net.start(room, { onChange() { save(); render(true); }, onStatus: render });
     save(); render(); keepAwake();
   }
-  function leave() { if (net) net.stop(); net = null; room = null; }
+  function leave() { if (net) net.stop(); net = null; room = null; camp = null; draft = null; }
   function goHome() {
-    leave(); local = null; sel = null; setHash(null);
+    leave(); local = null; sel = null; past = {}; setHash(null);
     const old = savedRoom();
     $('resume').hidden = !old;
-    $('resume').textContent = old && !old.ready && old.role === 'h' ? 'Back to your invite' : 'Resume ' + (old && old.variant ? Modes[old.variant].name : 'game');
+    $('resume').textContent = old && !old.peer && old.role === 'h' ? 'Back to your invite' : 'Resume ' + (old && old.variant ? Modes[old.variant].name : 'game');
     $('invite').classList.toggle('main', !old);
     document.title = 'Chess Remix';
     show('home');
@@ -1227,7 +1337,7 @@ const Modes = (() => {
     body.innerHTML = `<div class="code">${pretty(room.code)}</div>
       ${onWeb() ? '<button class="btn main" id="share"></button>' : ''}
       <p>${onWeb() ? 'Send the link or tell your friend the code.' : 'This copy runs only on this computer, so a link would not work for your friend. The code works for anyone who has the game open.'}
-      You’re playing ${Modes[room.variant].name}. The game starts as soon as they join. Colors are random.</p>
+      You’re playing ${Modes[room.variant].name}. ${E.VARIANTS[room.variant].army ? 'You both start building as soon as they join.' : 'The game starts as soon as they join.'} Colors are random.</p>
       ${net.connected ? '' : '<p>Connecting. You need to be online.</p>'}`;
     const b = $('share');
     if (!b) return;
@@ -1241,6 +1351,98 @@ const Modes = (() => {
       b.textContent = (await copy(url)) ? 'Link copied' : 'Copying failed, share the code';
       setTimeout(() => { if (b.isConnected) b.textContent = 'Copy link'; }, 2500);
     };
+  }
+
+  /* ---------- Stavění armády ---------- */
+  let camp = null;  // dva na jednom telefonu: { variant, w, b }, dokud nejsou hotové obě armády
+  let draft = null; // rozestavěná armáda: { key, color, row: figurky na sloupcích a–h, at: vybraný sloupec }
+  let past = {};    // armády z minulé partie na jednom telefonu, ať se v odvetě nestaví od nuly
+  const spare = () => E.VARIANTS.army.army - E.armyCost(draft.row);
+  const files = () => [0, 1, 2, 3, 4, 5, 6, 7].map(x => (bottom() === 'w' ? x : 7 - x));
+  /** Nejbližší prázdné pole za `at` tak, jak je hráč vidí; nic = null. */
+  function nextEmpty(at) {
+    const order = files(), i = order.indexOf(at) + 1;
+    return [...order.slice(i), ...order.slice(0, i)].find(f => draft.row[f] === '.') ?? null;
+  }
+  const points = n => (n === 1 ? '1 point' : (n || 'No') + ' points');
+  function renderBuild() {
+    const color = room ? room.color : camp.w ? 'b' : 'w', key = room ? room.code + room.no : color;
+    if (draft?.key !== key) {
+      const old = room ? store.get('army') : past[color];
+      draft = { key, color, row: [...(E.validArmy(old) ? old : '....K...')], at: null };
+      draft.at = nextEmpty(-1);
+      const back = color === 'w' ? 0 : 7, cell = (f, rank) => (f + rank) % 2 ? 'sq' : 'sq d';
+      $('ranks').innerHTML = files().map(f => `<span class="${cell(f, back ? 6 : 1)}">${P.svg(color + 'P')}</span>`).join('')
+        + files().map(f => `<button data-file="${f}"></button>`).join('');
+      $('ranks').querySelectorAll('button').forEach(b => { b.base = cell(+b.dataset.file, back); });
+      $('shop').innerHTML = [...'QRBN'].map(k => `<button data-buy="${k}">${P.svg(color + k)}${cap(P.WORDS[k])}<b>${points(E.COST[k])}</b></button>`).join('');
+    }
+    if (room && room.army) { draft.row = [...room.army]; draft.at = null; }
+    show('build');
+    paintBuild();
+  }
+  function paintBuild() {
+    const { row, at, color } = draft, left = spare(), done = !!(room && room.army), taken = !!(room && room.superseded), locked = done || taken;
+    const budget = at === null ? -1 : left + E.COST[row[at]];
+    const sub = !room ? '' : room.foe ? 'Your opponent is ready' : net.peerOnline ? 'Your opponent is building' : 'Your opponent is away right now';
+    $('buildTitle').innerHTML = (room ? 'Build your army' : color === 'w' ? 'White’s army' : 'Black’s army') + (sub ? `<small${room.foe ? ' class="soon"' : ''}>${sub}</small>` : '');
+    const say = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+    say($('left'), done ? 'Army ready' : points(left) + ' left');
+    $('meter').innerHTML = files().filter(f => E.COST[row[f]]).map(f => `<i${f === at ? ' class="now"' : ''} style="width:${E.COST[row[f]] / E.VARIANTS.army.army * 100}%"></i>`).join('');
+    $('ranks').querySelectorAll('button').forEach(b => {
+      const f = +b.dataset.file, k = row[f];
+      if (b.last !== k) { b.last = k; b.innerHTML = k === '.' ? '' : P.svg(color + k); }
+      b.className = b.base + (f === at ? ' sel' : ''); b.disabled = locked || k === 'K';
+      b.setAttribute('aria-pressed', f === at);
+      b.setAttribute('aria-label', 'abcdefgh'[f] + ', ' + (k === '.' ? 'empty' : k === 'K' ? 'king, always stays here' : P.WORDS[k]));
+    });
+    $('shop').querySelectorAll('button').forEach(b => { const k = b.dataset.buy; b.disabled = E.COST[k] > budget || row[at] === k; });
+    $('shop').hidden = $('tools').hidden = locked;
+    $('tools').querySelector('[data-tool="remove"]').disabled = at === null || row[at] === '.';
+    $('ready').textContent = taken ? 'Play here' : done ? 'Waiting for opponent' : 'Ready';
+    $('ready').disabled = done && !taken;
+    say($('buildNote'), taken ? 'This game is also open somewhere else.'
+      : done ? 'You’ll see each other’s army when you’re both ready.'
+        : at === null ? 'Tap a square to change it.'
+          : row[at] !== '.' ? 'Swap this piece or remove it.'
+            : budget < 3 ? 'Not enough points for another piece.' : 'Pick a piece for the yellow square.');
+  }
+  $('ranks').onclick = e => { const b = e.target.closest('button'); if (b) { const f = +b.dataset.file; draft.at = draft.at === f && draft.row[f] !== '.' ? null : f; paintBuild(); } };
+  $('shop').onclick = e => {
+    const k = e.target.closest('[data-buy]')?.dataset.buy, at = draft?.at;
+    if (!k || at == null) return;
+    const fresh = draft.row[at] === '.';
+    draft.row[at] = k; if (fresh) draft.at = nextEmpty(at) ?? at;
+    paintBuild(); sound.place();
+    pop($('ranks').querySelector(`[data-file="${at}"]`));
+  };
+  $('tools').onclick = e => {
+    const what = e.target.closest('[data-tool]')?.dataset.tool;
+    if (!what) return;
+    if (what === 'remove') draft.row[draft.at] = '.';
+    else { draft.row = [...(what === 'clear' ? '....K...' : what === 'random' ? E.randomArmy() : E.CLASSIC)]; draft.at = nextEmpty(-1); }
+    paintBuild(); sound.move();
+  };
+  $('ready').onclick = async () => {
+    if (room && room.superseded) { room.takeOver(); push(); return; }
+    const d = draft, left = spare();
+    if (left >= 3 && !await confirmSheet(`Play with ${points(left)} left?`, 'You can’t change your army after this.', 'Play like this', 'Keep building')) return;
+    if (draft !== d) return; // mezitím už se hraje něco jiného
+    const army = d.row.join('');
+    if (room) { if (room.enlist(army)) { store.set('army', army); push(); } return; }
+    camp[d.color] = army;
+    if (!camp.b) { render(); openSheet('pass', '<h2>Pass the phone to Black</h2><p>White’s army is ready and stays hidden until the game starts.</p><div class="stack"><button class="btn main" data-v="">I’m Black</button></div>'); return; }
+    past = { w: camp.w, b: camp.b };
+    local = new E.Game(camp.variant, E.initial(camp.variant, past)); camp = null;
+    render();
+  };
+  /** Začátek partie: soupeřova armáda se ukáže figurku po figurce (na jednom telefonu obě). */
+  function reveal() {
+    draft = null; sound.march();
+    if (calm || document.hidden) return;
+    files().forEach((f, i) => (room ? [E.other(room.color)] : ['w', 'b']).forEach(c => {
+      pieceAt((c === 'w' ? 0 : 56) + f)?.firstChild.animate?.([{ transform: 'scale(0)' }, { transform: 'scale(1.3)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 340, delay: 250 + i * 90, easing: 'ease-out', fill: 'backwards' });
+    }));
   }
 
   /* ---------- Vykreslení partie ---------- */
@@ -1364,7 +1566,8 @@ const Modes = (() => {
 
   let dropped = false;
   function render(live = false) {
-    if (!room && !local) return;
+    if (!room && !local && !camp) return;
+    if (camp || (room && room.mustering)) { renderBuild(); return; }
     if (room && !room.ready) { renderLobby(); return; }
     show('game');
     buildBoard(bottom());
@@ -1385,6 +1588,7 @@ const Modes = (() => {
         if (room && st.turn === room.color) navigator.vibrate?.(30);
       }
       shown = { no, ply, g };
+      if (draft) reveal();
     }
     dropped = false;
     if (!!res !== wasOver) {
@@ -1646,12 +1850,12 @@ const Modes = (() => {
     if (b) closeSheet(b.dataset.v || null);
     else if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) closeSheet();
   });
-  const confirmSheet = (title, text, yes) => openSheet('confirm',
-    `<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn main" data-v="yes">${yes}</button><button class="btn" data-v="">Keep playing</button></div>`);
+  const confirmSheet = (title, text, yes, no = 'Keep playing') => openSheet('confirm',
+    `<h2>${title}</h2><p>${text}</p><div class="stack"><button class="btn main" data-v="yes">${yes}</button><button class="btn" data-v="">${no}</button></div>`);
   const promoSheet = c => openSheet('promo',
     `<h2>Promote your pawn to</h2><div class="promo">${['Q', 'R', 'B', 'N'].map(k => `<button data-v="${k}">${P.svg(c + k)}${cap(P.WORDS[k])}</button>`).join('')}</div>`);
   function rulesSheet() {
-    const m = Modes[$('home').hidden && game() ? game().variant : mode];
+    const m = Modes[($('home').hidden && (game() || room || camp)?.variant) || mode];
     openSheet('rules', `<h2>How to play ${m.name}</h2>${m.rules()}<div class="stack"><button class="btn main" data-v="">Got it</button></div>`);
   }
 
@@ -1711,7 +1915,11 @@ const Modes = (() => {
   $('modes').innerHTML = Object.entries(Modes).map(([id, m]) => `<button data-mode="${id}">${m.name}</button>`).join('');
   $('modes').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { pickMode(b.dataset.mode); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } };
 
-  function startLocal(variant) { leave(); setHash(null); local = new E.Game(variant); shown = null; sel = null; spin = 0; wasOver = false; render(); }
+  function startLocal(variant) {
+    leave(); setHash(null); shown = null;
+    if (E.VARIANTS[variant].army) { local = null; camp = { variant, w: null, b: null }; } else local = new E.Game(variant);
+    sel = null; spin = 0; wasOver = false; render();
+  }
   function join(code) {
     const old = Room.State.load(store.get('room') || '');
     joinSince = Date.now();
