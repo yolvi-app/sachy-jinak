@@ -50,8 +50,15 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 
 /* Figurky */
 .piece { display: block; width: 100%; height: 100%; overflow: visible; }
-.white { --pf: #fff; --ps: #14224f; --pd: #14224f; --pa: var(--green); }
-.black { --pf: #1b2b63; --ps: #0c1536; --pd: #a9c1f2; --pa: var(--green); }
+.bd, .sh { transform-box: view-box; transform-origin: 50px 88px; } .sh { transform-origin: 53px 89px; }
+/* Vybraná figurka se zvedne, tažená visí výš a kýve se, poražený král leží */
+.layer .bd, .layer .sh { transition: transform .2s cubic-bezier(.3, 1.7, .5, 1), opacity .2s; }
+.layer .up .bd { transform: translate(0, -9px) rotate(0deg) scale(1.07); } .layer .up .sh { transform: scale(.84); opacity: .75; }
+.layer .drag .bd { transform: translate(0, -26px) rotate(var(--swing, 0deg)) scale(1.38); } .layer .drag .sh { transform: translate(4px, 3px) scale(1.12); opacity: .7; }
+.layer .down .bd { transform: translate(-52px, -17px) rotate(84deg) scale(1, 1); transition: none; }
+/* Třísky a vlny při nárazu, fúzi a proměně */
+.fx { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.chip, .ring { position: absolute; pointer-events: none; text-decoration: none; } .ring { border-radius: 50%; }
 
 /* Domů */
 #home h1 { padding: 22px 16px 16px; }
@@ -99,6 +106,8 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 /* Hráči: žlutý pruh = tenhle hráč je na tahu */
 .bar { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 12px 4px 8px; width: var(--board); min-width: min(100%, 320px); margin: 0 auto; transition: background .2s, color .2s; }
 .bar.turn { background: var(--yellow); color: var(--ink); }
+.bar.turn .face .bd { animation: nudge .5s ease-out; } /* kdo je na tahu, tomu král nadskočí */
+@keyframes nudge { 30% { transform: translate(0, -16px) rotate(-5deg) scale(1.04); } 60% { transform: translate(0, 0) rotate(2deg) scale(1.08, .9); } }
 .bar .face { width: 38px; height: 38px; flex: none; border-radius: 9px; background: var(--dark); padding: 2px; }
 .bar .who { font-weight: 800; font-size: 18px; line-height: 1.1; white-space: nowrap; }
 .bar .who small { display: block; font-size: 14px; font-weight: 500; }
@@ -128,15 +137,20 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 .sq .e0, [data-ring="1"] .e1, [data-ring="2"] .e2 { display: block; }
 .sq.ready { box-shadow: inset 0 0 0 calc(var(--board) / 100) var(--yellow); }
 .sq em.r { left: 3px; top: 3px; } .sq em.f { right: 3px; bottom: 3px; }
-.sq.to::after { content: ''; position: absolute; inset: 35%; border-radius: 50%; background: var(--ink); opacity: .55; }
-.sq.hit::after { content: ''; position: absolute; inset: 4%; border-radius: 50%; border: calc(var(--board) / 100) solid var(--ink); opacity: .55; }
+/* Kam může: tečky vyskočí jedna po druhé od vybrané figurky */
+.sq.to::after { content: ''; position: absolute; inset: 34%; border-radius: 50%; background: var(--ink); opacity: .5; }
+.sq.hit::after { content: ''; position: absolute; inset: 3%; border-radius: 50%; border: calc(var(--board) / 90) solid var(--ink); opacity: .5; }
+.sq.to::after, .sq.hit::after { animation: dot .24s cubic-bezier(.3, 1.8, .5, 1) backwards; animation-delay: calc(var(--far, 0) * 24ms); }
+@keyframes dot { from { transform: scale(0); } }
 .sq.merge { background: var(--green) !important; }
+.sq.merge::before { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; animation: glow .7s ease-in-out infinite alternate; }
+@keyframes glow { to { opacity: .3; } }
+.sq.over { box-shadow: inset 0 0 0 calc(var(--board) / 80) var(--yellow); }
 #world { position: absolute; inset: 0; }
 .layer { position: absolute; inset: 0; pointer-events: none; }
 .layer div { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; padding: .55%; }
 .layer div i { position: absolute; right: 2%; bottom: 2%; width: 42%; height: 42%; padding: 2%; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); }
 .layer div.drag { z-index: 5; }
-.layer div.drag .piece { transform: scale(1.35) translateY(-22%); }
 
 /* Kulatý svět: po stranách je vidět půl sloupce z druhé strany a šachovnice se ke krajům stáčí pryč */
 #game.round { --board: min(100vw * 8 / 9, 490px, 100dvh - 292px); overflow: clip; } /* kopie figurek za okrajem nesmí roztáhnout stránku */
@@ -156,7 +170,7 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 .note { padding: 12px 16px 4px; font-size: 18px; font-weight: 600; min-height: 42px; text-align: center; text-wrap: balance; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 8px 16px 0; }
 .actions .btn { flex: 1 1 140px; max-width: 240px; font-size: 17px; padding: 8px 10px; }
-.btn.fuse .piece { --pa: var(--yellow); }
+.btn.fuse .piece { background: var(--paper); border-radius: 9px; }
 .actions h3 { flex: 1 0 100%; text-align: center; font-size: 40px; line-height: 1; font-weight: 900; }
 .actions p { flex: 1 0 100%; text-align: center; margin-top: -6px; }
 
@@ -175,7 +189,7 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 .recipes > div { display: grid; grid-template-columns: 40px 14px 40px 14px 56px 1fr; align-items: center; background: var(--dark); border-radius: 12px; padding: 6px 10px; font-weight: 800; }
 .recipes > div > span { text-align: center; } .recipes small { display: block; font-weight: 500; font-size: 14px; line-height: 1.2; } .recipes p { margin: 0 0 0 10px; line-height: 1.15; }
 .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.promo.price { margin-top: 14px; } .promo.price div { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; text-align: center; line-height: 1.2; } .price .piece { height: auto; aspect-ratio: 1; }
+.promo.price { margin-top: 14px; } .promo.price div { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; text-align: center; line-height: 1.2; } .promo .piece { height: auto; aspect-ratio: 1; }
 .promo button { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; }
 
 /* Běžící pásy: --n = kolik polí je pás dlouhý; vzorek přesahuje o pole na každou stranu, takže při jízdě nikde nechybí */
@@ -247,7 +261,7 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 <main id="game" class="screen" hidden>
   <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mode"></h2><button id="sound" class="icon" aria-label="Sound"></button><button class="icon" data-rules aria-label="Rules">?</button></header>
   <div id="barTop" class="bar"></div>
-  <div id="board" class="board"><div id="world"><div id="peekL" class="peek" aria-hidden="true"></div><div id="squares" role="group" aria-label="Chessboard"></div><div id="peekR" class="peek" aria-hidden="true"></div><div id="belts" class="belts" aria-hidden="true"><div class="l"><i></i></div><div class="r"><i></i></div></div><div id="layer" class="layer"></div></div><div id="ask" class="ask" hidden></div></div>
+  <div id="board" class="board"><div id="world"><div id="peekL" class="peek" aria-hidden="true"></div><div id="squares" role="group" aria-label="Chessboard"></div><div id="peekR" class="peek" aria-hidden="true"></div><div id="belts" class="belts" aria-hidden="true"><div class="l"><i></i></div><div class="r"><i></i></div></div><div id="layer" class="layer"></div><div id="fx" class="fx"></div></div><div id="ask" class="ask" hidden></div></div>
   <div id="barBottom" class="bar"></div>
   <p id="note" class="note" role="status"></p>
   <div id="actions" class="actions"></div>
@@ -1083,30 +1097,128 @@ const Net = (() => {
 })();
 if (typeof module !== 'undefined') module.exports = Net;
 
-// Vlastní sada figurek 100×100. Barvy řídí CSS: --pf výplň, --ps obrys, --pd detail, --pa část přidaná fúzí.
+// Vlastní sada figurek 100×100: lesklé soustružené hračky při pohledu trochu shora. Každá figurka je stín (.sh)
+// a tělo (.bd) zvlášť, aby se tělo mohlo při tahu zvednout a stín zůstal na šachovnici.
 const Pieces = (() => {
-  const f = 'fill="var(--pf)" stroke="var(--ps)"', a = 'fill="var(--pa)" stroke="var(--ps)"';
-  const foot = `<path ${f} d="M27 77h46c5 0 8 4 8 8v3c0 2-1 3-3 3H22c-2 0-3-1-3-3v-3c0-4 3-8 8-8z"/>`;
-  const HORSE = 'M33 77C32 63 43 57 45 47C39 52 33 56 27 55C20 54 18 46 22 41C29 34 31 23 44 18L46 9L55 17C72 21 79 45 71 77Z';
-  const horseEye = '<circle cx="42" cy="32" r="3.6" fill="var(--pd)"/><path d="M59 26C66 36 68 50 65 66" fill="none" stroke="var(--pd)" stroke-width="4"/>';
-  const horse = `<path ${f} d="${HORSE}"/>${horseEye}`;
-  const tower = (style, y) => `<path ${style} d="M25 ${y}h12v8h7v-8h12v8h7v-8h12v18l-7 7l3 ${52 - y}H29l3-${52 - y}l-7-7z"/>`;
-  const mitre = (style, dx, dy, s) => `<g transform="translate(${dx} ${dy}) scale(${s})"><path ${style} d="M50 18C66 31 72 45 66 55C64 59 60 61 60 61H40C40 61 36 59 34 55C28 45 34 31 50 18Z"/><circle ${style} cx="50" cy="13" r="5.5"/><path d="M53 32L62 44" fill="none" stroke="var(--pd)" stroke-width="5"/></g>`;
-  const crown = (style, dx, dy, s) => `<g transform="translate(${dx} ${dy}) scale(${s})"><path ${style} d="M22 32L33 66H67L78 32L62 47L50 22L38 47Z"/><circle ${style} cx="21" cy="28" r="6"/><circle ${style} cx="50" cy="17" r="6"/><circle ${style} cx="79" cy="28" r="6"/></g>`;
+  const FLAT = 0.2, r1 = v => +v.toFixed(1); // jak moc jsou kruhy zploštělé pohledem shora
+  const arc = (r, x) => `A${r1(r)} ${r1(r * FLAT)} 0 0 0 ${r1(x)}`;
+  /** Válec nebo kužel: horní hrana v y s poloměrem r, spodní o h níž s poloměrem low. */
+  const drum = (y, r, h, low = r) => `M${r1(50 - r)} ${y}L${r1(50 - low)} ${y + h}${arc(low, 50 + low)} ${y + h}L${r1(50 + r)} ${y}${arc(r, 50 - r)} ${y}Z`;
+  /** Prohnutý dřík od (y, r) dolů k (y2, low). */
+  const stem = (y, r, y2, low, c = 0.62) => {
+    const h = y2 - y, side = s => [50 + s * r, r1(y + h * c), r1(50 + s * (r + (low - r) * 0.3)), r1(y2 - h * 0.1), 50 + s * low, y2];
+    const [a, b, d, e, f, g] = side(-1), [A, B, D, G, F] = side(1);
+    return `M${50 - r} ${y}C${a} ${b} ${d} ${e} ${f} ${g}${arc(low, F)} ${g}C${D} ${G} ${A} ${B} ${50 + r} ${y}Z`;
+  };
+  const oval = (cx, cy, rx, ry) => `M${r1(cx - rx)} ${cy}a${rx} ${ry} 0 1 0 ${r1(2 * rx)} 0a${rx} ${ry} 0 1 0 ${r1(-2 * rx)} 0Z`;
+  const lid = (y, r) => oval(50, y, r1(r), r1(r * FLAT));
+
+  /* Díl = [tvar, výplň]. Výplně: t soustružený válec, b koule, l horní ploška, s stín pod límcem, d tmavý detail, h odlesk; velké písmeno = zelená část z fúze. */
+  const foot = r => [[drum(80, r, 7.5), 't'], [lid(80, r), 'l'], [drum(75, r - 5.5, 4.5), 't'], [lid(75, r - 5.5), 'l']];
+  const collar = (y, r, h = 3.6, up = '') => [[drum(y, r, h), up ? 'T' : 't'], [lid(y, r), up ? 'L' : 'l']];
+  const under = (y, r) => [[oval(50, y, r, r * 0.34), 's']];
+  const shine = (x, y, rx, ry) => [[oval(x, y, rx, ry), 'h']];
+
+  const HORSE = 'M31 75C29 65 38 59 43.500 50.500C39 54 34 56.500 28.500 57.500C21 59 15.500 54.500 16 48C16.400 43 20.500 40.500 23.500 36C27.500 30 30 23.500 38.500 19.500L41 8.500C45.500 10.500 49 13 51 16.500C68 19.500 79.500 37 77.500 57C76.800 64 74.500 70 73.500 75A21.500 4.300 0 0 1 31 75Z';
+  const MANE = 'M51 16.500C68 19.500 79.500 37 77.500 57C76.800 64 74.500 70 73.500 75C70 77 66 78 62 78.500C67 72 68.500 66 67 62C64.500 63.500 62.500 63.500 60.500 63C65 58 66 53 64 48.500C61.500 50 59.500 50 57.500 49.200C61.500 44.500 61.500 39.500 59 35.500C56.500 37 54.500 37 52.500 36C55 31 53.500 26 47.500 23C47 20 48.500 17.500 51 16.500Z';
+  const horse = [
+    [HORSE, 'n'], [MANE, 'm'],
+    ['M55 19.500C64 23 70 31 71.500 41M65.500 33C70.500 41 72 51 70.500 60M66.500 50.500C69.500 58 69.500 66 67 73', 'comb'],
+    ['M43.500 50.500C49 47 52 43 52.500 38', 'line'], ['M21.500 52.500C24.500 53.500 28 52.500 31 50.500', 'line'],
+    [oval(21.8, 46.2, 1.7, 1.2), 'd'], ['M33.500 32.500C36 28.800 41 28.600 43 31.500C41 35.300 36 35.800 33.500 32.500Z', 'd'], [oval(37.4, 31.2, 1.2, 1.2), 'h'],
+    ['M27 38C31 33 32.500 27.500 38.500 23.500C36.500 29 33.500 35.500 28.500 40.500Z', 'h'],
+  ];
+  const battlement = (up, inside = []) => {
+    const g = up ? 'G' : '';
+    return [
+      ['M29.500 27V17.500C32 16.300 35 15.600 38.500 15.200V25ZM45 14.800C48.300 14.600 51.700 14.600 55 14.800V25H45ZM61.500 15.200C65 15.600 68 16.300 70.500 17.500V27L61.500 25Z', 's2' + g],
+      [lid(26, 21), 'd'], ...inside,
+      ['M27.500 22.500V42A22.500 4.500 0 0 0 72.500 42V22.500L64 25V32.300C61.500 32.800 59 33.100 56.500 33.300V26.200Q50 26.600 43.500 26.200V33.300C41 33.100 38.500 32.800 36 32.300V25Z', up ? 'T' : 't'],
+      ['M27.500 22.500L36 25V27.400L27.500 24.900ZM43.500 26.200Q50 26.600 56.500 26.200V28.600Q50 29 43.500 28.600ZM72.500 22.500L64 25V27.400L72.500 24.900Z', 'e' + g],
+    ];
+  };
+  const mitre = up => {
+    const [b, t, l] = up ? ['B', 'T', 'L'] : ['b', 't', 'l'];
+    return [
+      ['M50 17C61.500 26 68 37 65 47C63.500 52 58 55 50 55C42 55 36.500 52 35 47C32 37 38.500 26 50 17Z', b],
+      ['M53.500 26.500L62.500 42L59.500 45L50.500 30.500Z', 'd'],
+      [oval(50, 14, 5, 5), b], ...shine(43, 32, 2.6, 6.5), ...shine(48.300, 12.500, 1.4, 1.2),
+    ];
+  };
+  const crown = up => {
+    const [b, t, l] = up ? ['B', 'T', 'L'] : ['b', 't', 'l'];
+    return [
+      ['M40 50C38 42 31 36 25.500 25L36 32L41 19.500L50 30L59 19.500L64 32L74.500 25C69 36 62 42 60 50A10 2 0 0 1 40 50Z', t],
+      ...[[25, 23], [40.700, 17.500], [59.300, 17.500], [75, 23]].map(([x, y]) => [oval(x, y, 4, 4), b]), [oval(50, 25, 4.600, 4.600), b],
+      ...[[23.800, 21.700], [39.500, 16.200], [58, 16.200], [73.800, 21.700], [48.700, 23.500]].flatMap(([x, y]) => shine(x, y, 1.2, 1.1)),
+    ];
+  };
 
   const ART = {
-    P: `<path ${f} d="M41 48C41 62 34 68 31 77H69C66 68 59 62 59 48Z"/><rect ${f} x="35" y="43" width="30" height="9" rx="4"/><circle ${f} cx="50" cy="30" r="15"/>${foot}`,
-    R: tower(f, 18) + `<path d="M35 47H65" stroke="var(--pd)" stroke-width="4"/>` + foot,
-    B: `<path ${f} d="M41 62C41 69 36 73 33 77H67C64 73 59 69 59 62Z"/>` + mitre(f, 0, 0, 1) + `<rect ${f} x="34" y="58" width="32" height="8" rx="4"/>` + foot,
-    N: horse + foot,
-    Q: `<path ${f} d="M34 64H66L70 77H30Z"/>` + crown(f, 0, 0, 1) + `<path d="M36 66H64" stroke="var(--pd)" stroke-width="4"/>` + foot,
-    K: `<path d="M50 6V26M41 14H59" stroke="var(--ps)" stroke-width="11"/><path ${f} d="M50 38C43 24 20 27 23 46C25 57 32 61 34 77H66C68 61 75 57 77 46C80 27 57 24 50 38Z"/><path d="M50 7V26M42 14H58" stroke="var(--pf)" stroke-width="4.5"/><path d="M50 40V62M36 66H64" fill="none" stroke="var(--pd)" stroke-width="4"/>${foot}`,
-    // Spojené: spodek je jedna figurka, barevná část druhá.
-    RN: `<g transform="translate(14 -1) scale(.74)">${horse}</g>` + `<path ${a} d="M22 48h13v8h8v-8h14v8h8v-8h13v15l-7 5v9H29v-9l-7-5z"/>` + foot,
-    BN: `<g transform="translate(6 21) scale(.84 .73)">${horse}</g>` + `<g transform="rotate(8 52 30)">${mitre(a, 21, -1, .6)}</g>` + foot,
-    QN: `<g transform="translate(6 21) scale(.84 .73)">${horse}</g>` + `<g transform="rotate(8 52 30)">${crown(a, 20, -3, .62)}</g>` + foot,
-    RB: `<path ${f} d="M27 46h12v7h6v-7h10v7h6v-7h12v14l-6 5l2 12H31l2-12l-6-5z"/>` + mitre(a, 11, -1, .78) + `<path ${f} d="M27 46h12v7h6v-7h10v7h6v-7h12v14l-6 5l2 12H31l2-12l-6-5z"/>` + foot,
+    P: [...foot(25), [stem(49, 7.500, 75, 16), 't'], ...under(50.500, 9), ...collar(46, 13.500), [oval(50, 31, 14.500, 14.500), 'b'], ...shine(44.500, 25, 4, 3)],
+    R: [...foot(28), [stem(44, 16, 75, 20, 0.5), 't'], ...under(46.500, 16.500), ...battlement()],
+    B: [...foot(26), [stem(60, 8, 75, 18, 0.55), 't'], ...under(61, 11), ...collar(56, 15.500), ...mitre()],
+    N: [...foot(28), ...horse],
+    Q: [...foot(28.500), [stem(54, 9.500, 75, 20, 0.6), 't'], ...under(56, 12), ...collar(50.500, 16), ...crown()],
+    K: [...foot(28.500), [stem(56, 10, 75, 20, 0.6), 't'], ...under(58, 12.500), ...collar(52.500, 17),
+      ['M38 52C36.500 44 27.500 39 24.500 28.500C31 23 69 23 75.500 28.500C72.500 39 63.500 44 62 52A12 2.400 0 0 1 38 52Z', 't'],
+      ['M41.500 52C40 44 35 39 33.500 32.500M58.500 52C60 44 65 39 66.500 32.500M50 54V34', 'rib'], [oval(50, 28, 25.500, 5.800), 'l'], [oval(50, 27.800, 18, 3.300), 'pit'],
+      ['M45.500 28V20.500H37.500V12.500H45.500V6H54.500V12.500H62.500V20.500H54.500V28A4.500 1.300 0 0 1 45.500 28Z', 't']],
   };
+  const move = (parts, tf) => [{ tf, parts }];
+  Object.assign(ART, {
+    RN: [...foot(28), [stem(60, 18, 75, 20, 0.5), 'T'], ...move(battlement(1, move(horse, 'translate(13.500 -29.500) scale(.72)')), 'translate(0 27)')],
+    BN: [...foot(28), ...move(horse, 'translate(4 17) scale(.92 .78)'), ...move(mitre(1), 'rotate(8 50 30) translate(18 -3) scale(.62)')],
+    QN: [...foot(28), ...move(horse, 'translate(4 17) scale(.92 .78)'), ...move(crown(1), 'rotate(8 50 30) translate(16 -4) scale(.66)')],
+    RB: [...foot(28), [stem(58, 17, 75, 20, 0.5), 't'], ...move(battlement(0, move(mitre(1), 'translate(8 -28) scale(.84)')), 'translate(0 24)')],
+  });
+
+  /* Barvy: [levý kraj, světlo, odlesk, tělo, stín, odraz vpravo], koule, ploška, ... */
+  const TONE = {
+    w: { t: ['#b9c3df', '#fbfcff', '#ffffff', '#eff3fd', '#a5b1d5', '#d3dbf2'], b: ['#ffffff', '#ffffff', '#dbe1f3', '#a5b1d6'], l: ['#ffffff', '#e6eaf8'], d: '#24367a', line: '#8593bf', edge: '#1d2e6b' },
+    b: { t: ['#121c4e', '#3a52a6', '#7d97e6', '#2b3f8d', '#0e1743', '#24347a'], b: ['#a3b8f6', '#4c64b9', '#1a2762', '#0b123a'], l: ['#6f8ade', '#2a3c86'], d: '#060b26', line: '#7d97e6', edge: '#050a22' },
+    g: { t: ['#0f7a3b', '#3fd883', '#b9f9d3', '#24b563', '#0b6431', '#1c9550'], b: ['#d6ffe6', '#4fe092', '#16964e', '#0a5f2e'], l: ['#a5f3c5', '#1f9f56'] },
+  };
+  const STOPS = [0, 0.2, 0.34, 0.56, 0.86, 1];
+  const stop = (o, c) => `<stop offset="${o}" stop-color="${c}"/>`;
+  /** Přechody společné všem figurkám; stránka je vloží jednou. */
+  const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${Object.entries(TONE).map(([c, x]) =>
+    `<linearGradient id="p${c}t">${x.t.map((v, i) => stop(STOPS[i], v)).join('')}</linearGradient>`
+    + `<radialGradient id="p${c}b" cx=".5" cy=".5" r=".55" fx=".34" fy=".28">${x.b.map((v, i) => stop([0, 0.35, 0.8, 1][i], v)).join('')}</radialGradient>`
+    + `<linearGradient id="p${c}l" x1="0" y1="0" x2="1" y2=".4">${x.l.map((v, i) => stop(i, v)).join('')}</linearGradient>`
+    + `<linearGradient id="p${c}n" x1=".1" y1=".1" x2=".95" y2=".75">${[x.t[2], x.t[1], x.t[3], x.t[4]].map((v, i) => stop([0, 0.25, 0.55, 1][i], v)).join('')}</linearGradient>`
+    + `<linearGradient id="p${c}m" x1=".1" y1="0" x2="1" y2="1">${[x.t[3], x.t[4], x.t[0]].map((v, i) => stop([0, 0.6, 1][i], v)).join('')}</linearGradient>`).join('')}
+    <radialGradient id="psh"><stop offset="0" stop-color="#0c1740" stop-opacity=".55"/><stop offset=".6" stop-color="#0c1740" stop-opacity=".3"/><stop offset="1" stop-color="#0c1740" stop-opacity="0"/></radialGradient></defs></svg>`;
+
+  const paint = (c, k) => {
+    const x = TONE[c];
+    if (k === 'd') return `fill="${x.d}"`;
+    if (k === 'h') return `fill="#fff" fill-opacity="${c === 'w' ? 0.95 : 0.6}"`;
+    if (k === 's') return `fill="${x.edge}" fill-opacity="${c === 'w' ? 0.28 : 0.5}"`;
+    if (k.startsWith('s2')) return `fill="${TONE[k[2] ? 'g' : c].t[4]}"`;
+    if (k[0] === 'e') return `fill="${TONE[k[1] ? 'g' : c].l[0]}" fill-opacity=".75"`;
+    if (k === 'comb') return `fill="none" stroke="${c === 'w' ? '#8593bf' : '#5b74c6'}" stroke-width="2"`;
+    if (k === 'rib') return `fill="none" stroke="${x.line}" stroke-width="2"`;
+    if (k === 'pit') return `fill="${x.t[4]}"`;
+    if (k === 'line') return `fill="none" stroke="${x.line}" stroke-width="2"`;
+    const up = k !== k.toLowerCase();
+    return `fill="url(#p${up ? 'g' : c}${k.toLowerCase()})"`;
+  };
+  const SKIP = new Set(['rib', 'pit', 'd', 'h', 's', 'line', 'comb', 'e', 'eG', 'l', 'L', 'm']);
+  function draw(c, parts, outline) {
+    return parts.map(p => {
+      if (p.tf) return `<g transform="${p.tf}">${draw(c, p.parts, outline)}</g>`;
+      const [d, k] = p;
+      return outline ? (SKIP.has(k) ? '' : `<path d="${d}"/>`) : `<path d="${d}" ${paint(c, k)}/>`;
+    }).join('');
+  }
+  const made = {};
+  /** SVG figurky podle kódu enginu, např. svg('wRN'). Nejdřív obrys celé siluety, na něj díly bez obrysu. */
+  const svg = code => (made[code] ??= (() => {
+    const c = code[0], art = ART[code.slice(1)];
+    return `<svg class="piece ${c === 'w' ? 'white' : 'black'}" viewBox="0 0 92 92" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><g transform="translate(-4 -3.500)"><ellipse class="sh" cx="53" cy="89" rx="36" ry="8.5" fill="url(#psh)"/><g class="bd"><g fill="${TONE[c].edge}" stroke="${TONE[c].edge}" stroke-width="5">${draw(c, art, true)}</g>${draw(c, art, false)}</g></g></svg>`;
+  })());
+
   const WORDS = {
     K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn',
     RN: 'chancellor', BN: 'archbishop', QN: 'amazon', RB: 'guardian',
@@ -1114,11 +1226,93 @@ const Pieces = (() => {
   const MOVES = {
     RN: 'moves like a knight and a rook', BN: 'moves like a knight and a bishop', QN: 'moves like a knight and a queen', RB: 'moves like a rook and a bishop',
   };
-  /** SVG figurky podle kódu enginu, např. svg('wRN'). */
-  const svg = code => `<svg class="piece ${code[0] === 'w' ? 'white' : 'black'}" viewBox="0 0 100 100" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ART[code.slice(1)]}</svg>`;
-  return { svg, WORDS, MOVES };
+  return { svg, DEFS, WORDS, MOVES };
 })();
 if (typeof module !== 'undefined') module.exports = Pieces;
+
+// Pohyb figurek. Tělo figurky (.bd) se hýbe zvlášť od stínu (.sh): při tahu se zvedne, stín zůstane na šachovnici.
+// Délky uvnitř figurky jsou v setinách pole, protože obrázek figurky je 100×100.
+const Motion = (() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Spustí `fn` za `ms` od snímku, ve kterém se rozjedou právě zadané animace (pomalý telefon ho může nakreslit až za chvíli). */
+  function after(ms, fn) {
+    let done = false;
+    const go = () => { if (!done) { done = true; clearTimeout(late); fn(); } }, late = setTimeout(go, ms + 600);
+    requestAnimationFrame(() => setTimeout(go, ms));
+  }
+  /** Bez animací: uživatel si je v telefonu vypnul, nebo se na hru zrovna nedívá. */
+  const off = () => calm || document.hidden || !document.body.animate;
+  const parts = (el, cls) => el.querySelectorAll(`:scope > .piece ${cls}, :scope > span > .piece ${cls}`);
+  const pose = (y = 0, turn = 0, sx = 1, sy = sx, x = 0) => `translate(${x}px, ${y}px) rotate(${turn}deg) scale(${sx}, ${sy})`;
+  const REST = pose(), LIFT = pose(-9, 0, 1.07), HELD = pose(-26, 0, 1.38);
+  const run = (el, cls, frames, timing) => { if (!off()) parts(el, cls).forEach(x => x.animate(frames, timing)); };
+
+  /** Skok na místě, vodorovnou cestu dělá obal figurky. time = za jak dlouho dopadne; potom se ještě zhoupne. */
+  function hop(el, { time, high = 10, lean = 0, start = REST, delay = 0, bounce = 1 }) {
+    const all = time + 230, hit = time / all, at = p => hit + (1 - hit) * p, timing = { duration: all, delay, fill: 'backwards' };
+    run(el, '.bd', [
+      { transform: start, offset: 0, easing: 'ease-out' },
+      ...(time > 120 ? [{ transform: pose(-high, -lean, 1.06), offset: hit * 0.45, easing: 'ease-in' }] : []),
+      { transform: pose(0, lean * 0.7), offset: hit, easing: 'ease-out' },
+      { transform: pose(0, lean * 0.3, 1 + 0.1 * bounce, 1 - 0.13 * bounce), offset: at(0.28), easing: 'ease-in-out' },
+      { transform: pose(0, -lean * 0.15, 1 - 0.035 * bounce, 1 + 0.05 * bounce), offset: at(0.62), easing: 'ease-in-out' },
+      { transform: REST, offset: 1 }], timing);
+    run(el, '.sh', [{ transform: 'scale(1)', opacity: 1 }, { transform: `scale(${1 - high / 130})`, opacity: 1 - high / 80, offset: hit * 0.45 }, { transform: 'scale(1)', opacity: 1, offset: hit }, { transform: 'scale(1)', opacity: 1 }], timing);
+  }
+  /** Figurka spadne shora na své pole. */
+  function land(el, delay = 0, from = 85) {
+    const timing = { duration: 430, delay, fill: 'backwards' };
+    run(el, '.bd', [{ transform: pose(-from, 0, 0.96, 1.06), opacity: 0, easing: 'ease-in' }, { opacity: 1, offset: 0.2, easing: 'ease-in' }, { transform: REST, opacity: 1, offset: 0.5, easing: 'ease-out' },
+      { transform: pose(0, 0, 1.11, 0.85), offset: 0.64, easing: 'ease-in-out' }, { transform: pose(0, 0, 0.97, 1.05), offset: 0.82, easing: 'ease-in-out' }, { transform: REST, opacity: 1 }], timing);
+    run(el, '.sh', [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.5 }, { transform: 'scale(1)', opacity: 1 }], timing);
+  }
+  /** Pružné nafouknutí: nová figurka je na světě. */
+  function pop(el, power = 1) {
+    const p = (x, y) => pose(0, 0, 1 + (x - 1) * power, 1 + (y - 1) * power);
+    run(el, '.bd', [{ transform: p(0.55, 0.55) }, { transform: p(1.16, 1.34), offset: 0.3 }, { transform: p(1.2, 0.84), offset: 0.52 }, { transform: p(0.95, 1.08), offset: 0.74 }, { transform: REST }], { duration: 520, easing: 'ease-out' });
+  }
+  /** Král v šachu se otřese. */
+  function shake(el, delay = 0) {
+    run(el, '.bd', [0, -7, 6, -5, 3, 0].map(a => ({ transform: pose(0, a) })), { duration: 420, delay, easing: 'ease-in-out' });
+  }
+  /** Prohraný král se zakymácí a svalí; konečnou polohu drží třída .down v CSS. */
+  const DOWN = 'translate(-52px, -17px) rotate(84deg) scale(1, 1)';
+  function topple(el, delay = 0) {
+    run(el, '.bd', [{ transform: 'translate(0px, 0px) rotate(0deg) scale(1, 1)', easing: 'ease-in-out' }, { transform: 'translate(0px, 0px) rotate(-9deg) scale(1, 1)', offset: 0.26, easing: 'cubic-bezier(.6,0,.9,.6)' },
+      { transform: DOWN, offset: 0.66, easing: 'ease-out' }, { transform: 'translate(-50px, -17px) rotate(74deg) scale(1, 1)', offset: 0.8, easing: 'ease-in' }, { transform: DOWN }], { duration: 760, delay, fill: 'backwards' });
+  }
+  /** Figurka na pásu se při rozjezdu zakloní a při zastavení předkloní. */
+  function sway(el, dir, delay, duration) {
+    run(el, '.bd', [{ transform: REST }, { transform: pose(0, -6 * dir), offset: 0.22 }, { transform: pose(0, -2 * dir), offset: 0.6 }, { transform: pose(0, 5 * dir), offset: 0.82 }, { transform: REST }], { duration: duration * 1.25, delay, easing: 'ease-in-out' });
+  }
+
+  /* Efekty kolem figurek; x a y jsou v procentech krabice, size je velikost pole v pixelech. */
+  function spark(box, cls, x, y, frames, timing, css = '') {
+    const el = document.createElement('u');
+    el.className = cls; el.style.cssText = `left:${x}%;top:${y}%;${css}`;
+    box.append(el);
+    el.animate(frames, { ...timing, fill: 'both' });
+    after(timing.duration + (timing.delay || 0), () => el.remove());
+  }
+  /** Třísky, které odlétnou od místa nárazu a spadnou. */
+  function burst(box, x, y, size, colors, n = 9, power = 1) {
+    if (off()) return;
+    for (let i = 0; i < n; i++) {
+      const a = (i + Math.random() * 0.7) / n * 2 * Math.PI, far = size * (0.45 + Math.random() * 0.45) * power, dx = Math.cos(a) * far, dy = Math.sin(a) * far * 0.8 - size * 0.18, w = size * (0.08 + Math.random() * 0.09), spin = Math.random() * 500 - 250;
+      spark(box, 'chip', x, y, [{ transform: 'translate(0, 0) scale(.5)', opacity: 1, easing: 'cubic-bezier(.1,.7,.4,1)' }, { transform: `translate(${dx}px, ${dy}px) rotate(${spin}deg)`, opacity: 1, offset: 0.45, easing: 'ease-in' },
+        { transform: `translate(${dx * 1.25}px, ${dy + size * 0.5}px) rotate(${spin * 2}deg) scale(.3)`, opacity: 0 }], { duration: 480 + Math.random() * 220 }, `width:${w}px;height:${w}px;margin:${-w / 2}px;background:${colors[i % colors.length]};border-radius:${i % 3 ? 28 : 50}%`);
+    }
+  }
+  /** Vlna, která se od pole rozběhne do stran. */
+  function ring(box, x, y, size, color, wide = 1.7) {
+    if (off()) return;
+    spark(box, 'ring', x, y, [{ transform: 'scale(.35)', opacity: 0.95 }, { transform: `scale(${wide})`, opacity: 0 }], { duration: 460, easing: 'cubic-bezier(.1,.6,.4,1)' }, `width:${size}px;height:${size}px;margin:${-size / 2}px;border:${size * 0.1}px solid ${color}`);
+  }
+  const DUST = {
+    w: ['#ffffff', '#d3dbf2', '#a5b1d5'], b: ['#2b3f8d', '#7d97e6', '#121c4e'], fuse: ['#25b765', '#b9f9d3', '#ffd02e'], gold: ['#ffd02e', '#fff3b8', '#ffffff'], lava: ['#ff8a3c', '#ffd02e', '#f2571c'],
+  };
+  return { calm, off, after, hop, land, pop, shake, topple, sway, burst, ring, DUST, LIFT, HELD };
+})();
 
 // Jak se varianty představují hráči: jméno, ukázka na úvodu a pravidla. Co znamenají pro tahy, je v Engine.
 const Modes = (() => {
@@ -1235,7 +1429,7 @@ const Modes = (() => {
         if (!await s.wait(1000)) return;
         s.slide(out, 2, 800); s.slide(back, 2, 800);
         if (!await s.wait(800)) return;
-        prey.remove(); s.pop(back);
+        s.hit(prey, 'bN'); s.pop(back);
       },
       rules: () => `<p>Normal chess rules apply and checkmate wins. But the board is round like a can: the left and right edges are joined.</p>
         ${wrapPicture()}
@@ -1301,8 +1495,8 @@ const Modes = (() => {
 
 // Obrazovky a ovládání. Hra sama je v Engine, online stav v Room, spojení v Net.
 (() => {
-  const E = Engine, P = Pieces, $ = id => document.getElementById(id);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const E = Engine, P = Pieces, M = Motion, $ = id => document.getElementById(id);
+  document.body.insertAdjacentHTML('afterbegin', P.DEFS); // barevné přechody, na které se odkazují všechny figurky
   const cap = s => s[0].toUpperCase() + s.slice(1);
   const word = code => P.WORDS[code.slice(1)];
 
@@ -1313,7 +1507,7 @@ const Modes = (() => {
 
   /* ---------- Zvuk ---------- */
   const sound = (() => {
-    let ctx = null, on = store.get('sound') !== 'off';
+    let ctx = null, on = store.get('sound') !== 'off', lag = 0; // lag = za jak dlouho figurka dopadne; zvuk zazní až s ní
     const wake = () => {
       if (!on) return;
       try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch {}
@@ -1321,19 +1515,22 @@ const Modes = (() => {
     addEventListener('pointerdown', wake);
     function tone(f0, f1, at, len, vol, type = 'triangle') {
       if (!on || !ctx || ctx.state !== 'running') return;
-      const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+      const t = ctx.currentTime + at + lag, o = ctx.createOscillator(), g = ctx.createGain();
       o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
       g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
       o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len);
     }
     return {
       get on() { return on; },
+      after(ms) { lag = ms / 1000; },
       toggle() { on = !on; store.set('sound', on ? 'on' : 'off'); wake(); },
       move() { tone(320, 140, 0, 0.09, 0.35); },
       take() { tone(420, 90, 0, 0.12, 0.4); tone(180, 70, 0.05, 0.14, 0.35); },
       place() { tone(150, 90, 0, 0.14, 0.5); tone(520, 700, 0.05, 0.12, 0.16); },
       fuse() { tone(220, 440, 0, 0.2, 0.22); tone(660, 440, 0, 0.2, 0.22); tone(880, 880, 0.2, 0.35, 0.2, 'sine'); },
       fall() { tone(170, 38, 0.26, 0.9, 0.5, 'sawtooth'); tone(90, 30, 0.3, 1.1, 0.4); },
+      deal() { for (let i = 0; i < 8; i++) tone(150 + (i % 3) * 25, 90, 0.2 + i * 0.045, 0.06, 0.16); },
+      topple() { tone(190, 60, 0.5, 0.16, 0.4); tone(130, 55, 0.62, 0.14, 0.25); },
       march() { for (let i = 0; i < 8; i++) tone(200 + i * 32, 110 + i * 16, 0.25 + i * 0.09, 0.09, 0.3); },
       roll() { tone(70, 105, 0.26, 0.4, 0.3, 'sawtooth'); tone(180, 150, 0.62, 0.07, 0.25); },
       check() { tone(740, 740, 0.08, 0.1, 0.2); tone(980, 980, 0.2, 0.16, 0.2); },
@@ -1519,9 +1716,9 @@ const Modes = (() => {
   /** Začátek partie: soupeřova armáda se ukáže figurku po figurce (na jednom telefonu obě). */
   function reveal() {
     draft = null; sound.march();
-    if (calm || document.hidden) return;
     files().forEach((f, i) => (room ? [E.other(room.color)] : ['w', 'b']).forEach(c => {
-      pieceAt((c === 'w' ? 0 : 56) + f)?.firstChild.animate?.([{ transform: 'scale(0)' }, { transform: 'scale(1.3)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 340, delay: 250 + i * 90, easing: 'ease-out', fill: 'backwards' });
+      const el = pieceAt((c === 'w' ? 0 : 56) + f);
+      if (el) M.land(el, 150 + i * 90);
     }));
   }
 
@@ -1572,25 +1769,43 @@ const Modes = (() => {
   }
   const pieceAt = sq => $('layer').querySelector(`[data-at="${sq}"]`);
 
-  /** dx = o kolik sloupců figurka opravdu jela; přes okraj je to jinak než prostý rozdíl polí. */
-  function slide(el, from, to, done, dx = (to & 7) - (from & 7)) {
-    if (calm || document.hidden || !el.animate) { done?.(); return; }
-    const [x, y] = xy(to), d = boardFor === 'w' ? 1 : -1;
-    const start = `translate(${(x - dx * d) * 100}%, ${(y + ((to >> 3) - (from >> 3)) * d) * 100}%)`;
-    el.animate([{ transform: start }, { transform: place(to) }], { duration: 190, easing: 'cubic-bezier(.3,.7,.3,1)' });
-    if (done) setTimeout(done, 190);
+  /** Převlékne figurku za jinou i s kopiemi za okrajem kulaté šachovnice. */
+  const dress = (el, code) => el.querySelectorAll(':scope > .piece, :scope > span > .piece').forEach(x => { x.outerHTML = P.svg(code); });
+  const pop = el => M.pop(el);
+  /** Spustí `fn` za chvíli, pokud je figurka `el` pořád na šachovnici (mezitím mohl přijít další tah). */
+  const later = (el, ms, fn) => M.after(ms, () => { if (el.isConnected) fn(); });
+  const spot = sq => { const [x, y] = xy(sq); return [$('fx'), (x + 0.5) * 12.5, (y + 0.5) * 12.5, $('board').clientWidth / 8]; };
+  const burst = (sq, dust, n, power) => M.burst(...spot(sq), M.DUST[dust], n, power);
+  const ring = (sq, color, wide) => M.ring(...spot(sq), color, wide);
+
+  /** Jak figurka pojede: dx = o kolik sloupců opravdu jela (přes okraj je to jinak než prostý rozdíl polí). */
+  function route({ from, to, dx = (to & 7) - (from & 7) }) {
+    const dy = (to >> 3) - (from >> 3), far = Math.hypot(dx, dy), leap = dx && dy && Math.abs(dx) !== Math.abs(dy);
+    return { dx, dy, time: leap ? 330 : Math.min(350, 165 + far * 32), high: leap ? 42 : 7 + far * 2, lean: leap ? 0 : Math.sign(dx) * (boardFor === 'w' ? 1 : -1) * Math.min(9, 3 + Math.abs(dx) * 1.5), leap };
   }
-  const pop = el => { if (!calm) el.firstChild.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1.35)', offset: 0.45 }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); };
-  const SINK = [{ transform: 'none', opacity: 1 }, { transform: 'scale(.92) rotate(-3deg)', opacity: 1, offset: 0.25 }, { transform: 'scale(.25) rotate(28deg)', opacity: 0 }];
+  /** Figurka dojede z pole `from` na `to` a dopadne; vrátí, za kolik milisekund to bude. */
+  function travel(el, way, { to, strike = false, delay = 0, high = way.high }) {
+    const [x, y] = xy(to), d = boardFor === 'w' ? 1 : -1, held = how.from;
+    const start = held || `translate(${(x - way.dx * d) * 100}%, ${(y + way.dy * d) * 100}%)`, time = held ? 110 : way.time;
+    el.animate([{ transform: start }, { transform: place(to) }], { duration: time, delay, fill: 'backwards', easing: strike ? 'cubic-bezier(.5,.05,.75,.7)' : way.leap ? 'cubic-bezier(.35,.1,.65,.9)' : 'cubic-bezier(.4,0,.2,1)' });
+    el.style.zIndex = 3; later(el, time + delay, () => { el.style.zIndex = ''; });
+    M.hop(el, { time, high, lean: held ? 0 : way.lean, delay, start: held ? M.HELD : how.lifted ? M.LIFT : undefined, bounce: strike || way.leap ? 1.25 : 1 });
+    return time + delay;
+  }
+  const SINK = [{ transform: 'none', opacity: 1 }, { transform: 'rotate(5deg)', opacity: 1, offset: 0.13 }, { transform: 'scale(.95) rotate(-5deg)', opacity: 1, offset: 0.3 }, { transform: 'scale(.25) rotate(28deg)', opacity: 0 }];
   /** Pole `els` se jedno po druhém propadnou; `riders` jsou figurky, které padají s nimi. */
   function sink(els, start, riders = []) {
+    const bubbles = els[0]?.closest('.demo') ? null : $('fx');
     els.forEach((el, i) => {
-      const timing = { duration: 430, delay: start + i * 24, easing: 'ease-in', fill: 'backwards' };
+      const timing = { duration: 500, delay: start + i * 26, easing: 'ease-in', fill: 'backwards' };
       el.animate?.(SINK, timing);
       const rider = riders[i];
       if (!rider) return;
       rider.firstChild.animate?.(SINK, { ...timing, fill: 'both' });
-      setTimeout(() => rider.remove(), timing.delay + timing.duration);
+      M.after(timing.delay + timing.duration - 90, () => {
+        if (bubbles && rider.isConnected) burst(+rider.dataset.at, 'lava', 6, 0.9);
+        rider.remove();
+      });
     });
   }
   /** Pole okraje v pořadí dokola, ať padají jako domino. */
@@ -1598,83 +1813,137 @@ const Modes = (() => {
 
   /* Zásoba u jména hráče (Verbování) */
   const slotOf = code => $(code[0] === bottom() ? 'barBottom' : 'barTop').querySelector(`[data-hand="${code[1]}"]`);
-  /** Kde leží místo v zásobě, zapsané jako posun figurky na šachovnici. */
-  function placeSlot(code) {
-    const a = $('board').getBoundingClientRect(), b = slotOf(code).getBoundingClientRect(), c = a.width / 8;
+  /** Kde leží prvek mimo šachovnici, zapsané jako posun a zmenšení figurky na šachovnici. */
+  function placeBox(box) {
+    const a = $('board').getBoundingClientRect(), b = box.getBoundingClientRect(), c = a.width / 8;
     return `translate(${b.left + b.width / 2 - a.left - c / 2}px, ${b.top + b.height / 2 - a.top - c / 2}px) scale(${b.width / c})`;
   }
-  /** Sebraná figurka změní barvu a odletí k tomu, kdo ji sebral. */
+  /** Sebraná figurka změní barvu a odletí do zásoby k tomu, kdo ji sebral. */
   function enlist(ghost, sq, code) {
-    ghost.innerHTML = P.svg(code); ghost.style.zIndex = 4;
-    const end = placeSlot(code);
-    ghost.animate([{ transform: place(sq) }, { transform: place(sq) + ' scale(1.3)', offset: 0.3 }, { transform: end }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
-    setTimeout(() => { ghost.remove(); const s = slotOf(code); if (s) pop(s); }, 420);
+    const flip = [{ transform: 'scaleX(1)' }, { transform: 'translateY(-22%) scale(.04, 1.2)' }];
+    ghost.style.zIndex = 4;
+    ghost.firstChild.animate(flip, { duration: 130, easing: 'ease-in', fill: 'forwards' });
+    later(ghost, 130, () => {
+      dress(ghost, code); burst(sq, code[0], 6, 0.7);
+      ghost.firstChild.animate([flip[1], { transform: 'translateY(-22%) scale(1.2)' }], { duration: 150, easing: 'ease-out', fill: 'forwards' });
+      later(ghost, 170, () => fly(ghost, sq, slotOf(code)));
+    });
+  }
+  /** Figurka obloukem doletí na místo mimo šachovnici, tam zmizí a místo nadskočí. */
+  function fly(ghost, sq, box, spin = 0) {
+    if (!box) { ghost.remove(); return; }
+    ghost.style.zIndex = 4; ghost.querySelectorAll('.sh, :scope > span').forEach(x => x.remove());
+    ghost.animate([{ transform: place(sq) }, { transform: placeBox(box) }], { duration: 430, easing: 'cubic-bezier(.35,.1,.5,1)', fill: 'forwards' });
+    ghost.firstChild.animate([{ transform: 'none' }, { transform: `translateY(-55%) rotate(${spin * 0.45}deg) scale(1.12)`, offset: 0.4 }, { transform: `rotate(${spin}deg)` }], { duration: 430, easing: 'ease-in-out', fill: 'forwards' });
+    later(ghost, 430, () => { ghost.remove(); box.style.visibility = ''; pop(box); });
+  }
+  /** Náraz do sebrané figurky: třísky a pryč ze šachovnice, k soupeři nebo do jeho zásoby. */
+  function knock(ghost, sq, code, joins, dx) {
+    burst(sq, code[0], 9); ring(sq, code[0] === 'w' ? '#fff' : '#2b3f8d', 1.35);
+    if (joins) { enlist(ghost, sq, joins); return; }
+    const box = $(code[0] === bottom() ? 'barTop' : 'barBottom').querySelector('.taken span:last-child');
+    if (box) box.style.visibility = 'hidden';
+    fly(ghost, sq, box, dx < 0 ? -360 : 360);
   }
 
   /** Popojede vzorek pásu o jedno pole a tím je zase tam, kde byl. */
   function runBelt(i, delay, duration) {
     const n = +getComputedStyle(i).getPropertyValue('--n') + 2, d = i.parentNode.className === 'l' ? -1 : 1;
-    if (!calm) i.animate?.([{ transform: 'none' }, { transform: `translateX(${d * 100 / n}%)` }], { duration, delay, easing: 'ease-in-out' });
+    if (!M.off()) i.animate([{ transform: 'none' }, { transform: `translateX(${d * 100 / n}%)` }], { duration, delay, easing: 'ease-in-out' });
   }
   /** Tah černého na pásech: figurka nejdřív dojede na své pole a potom popojedou pásy se vším, co na nich stojí. */
-  function animateRoll({ move, captured, capturedAt }, dropped) {
-    const moved = dropped ? 0 : 190, wait = moved + 80, duration = wait + 420;
+  function animateRoll({ move, captured, capturedAt }) {
+    const way = route(move), moved = how.from ? 110 : way.time, wait = moved + 90, duration = wait + 440;
     const at = ([x, y]) => `translate(${x * 100}%, ${y * 100}%)`;
     // cut(d, n): kus figurky, který je zrovna za okrajem, není vidět; d = na které straně, n = kolik procent
-    const cut = (d, n) => (d ? `inset(-30% ${d > 0 ? n : -30}% -30% ${d < 0 ? n : -30}%)` : 'none');
+    const cut = (d, n) => (d ? `inset(-60% ${d > 0 ? n : -40}% -30% ${d < 0 ? n : -40}%)` : 'none');
     const go = (el, from, via, to, side = 0, a = 0, b = 0) => el.animate([
-      { transform: at(from), clipPath: cut(side, a), offset: 0, easing: 'cubic-bezier(.3,.7,.3,1)' }, { transform: at(via), clipPath: cut(side, a), offset: moved / duration },
+      { transform: from, clipPath: cut(side, a), offset: 0, easing: way.leap ? 'cubic-bezier(.35,.1,.65,.9)' : 'cubic-bezier(.4,0,.2,1)' }, { transform: at(via), clipPath: cut(side, a), offset: moved / duration },
       { transform: at(via), clipPath: cut(side, a), offset: wait / duration, easing: 'ease-in-out' }, { transform: at(to), clipPath: cut(side, b), offset: 1 }], { duration });
     [...$('layer').children].forEach(el => {
-      const to = +el.dataset.at, via = E.ride(to, true), from = dropped ? via : via === move.to ? move.from : via === move.castle?.[1] ? move.castle[0] : via;
-      if (from === to) return;
-      const f = xy(from), v = xy(via), t = xy(to), dx = t[0] - v[0];
-      if (Math.abs(dx) < 2) { go(el, f, v, t); return; }
+      const to = +el.dataset.at, via = E.ride(to, true), mover = via === move.to, from = mover ? move.from : via === move.castle?.[1] ? move.castle[0] : via;
+      if (from === to && !mover) return;
+      const start = mover && how.from ? how.from : at(xy(from)), v = xy(via), t = xy(to), dx = t[0] - v[0];
+      if (from !== via) M.hop(el, { time: moved, high: way.high, lean: how.from ? 0 : way.lean, start: how.from ? M.HELD : how.lifted ? M.LIFT : undefined });
+      if (Math.abs(dx) < 2) { go(el, start, v, t); if (dx) M.sway(el, dx, wait, duration - wait); return; }
       const d = -Math.sign(dx), out = el.cloneNode(true); // přes okraj: jedna kopie vyjede ven, druhá na opačné straně přijede
       out.removeAttribute('data-at'); $('layer').append(out);
-      go(out, f, v, [v[0] + d, v[1]], d, 0, 100); setTimeout(() => out.remove(), duration);
-      go(el, [t[0] - d, t[1]], [t[0] - d, t[1]], t, -d, 100, 0);
+      if (from !== via) M.hop(out, { time: moved, high: way.high, lean: how.from ? 0 : way.lean, start: how.from ? M.HELD : undefined });
+      go(out, start, v, [v[0] + d, v[1]], d, 0, 100); M.after(duration, () => out.remove());
+      go(el, at([t[0] - d, t[1]]), [t[0] - d, t[1]], t, -d, 100, 0);
+      M.sway(out, d, wait, duration - wait); M.sway(el, d, wait, duration - wait);
     });
-    if (captured) { const ghost = addPiece(capturedAt, captured, true); setTimeout(() => ghost.remove(), moved); }
+    if (captured) { const ghost = addPiece(capturedAt, captured, true); later(ghost, moved, () => knock(ghost, capturedAt, captured, null, way.dx)); }
     $('belts').querySelectorAll('i').forEach(i => runBelt(i, wait, duration - wait));
+    return moved;
   }
 
-  /** Přehraje poslední tah na už překreslené šachovnici. */
-  function animateLast(entry, dropped) {
-    const { move, piece, target, captured, capturedAt, fused, joins } = entry, el = pieceAt(entry.at), still = calm || document.hidden;
-    if (entry.rolled) { if (!still && el.animate) animateRoll(entry, dropped); return; }
-    if (move.drop) {
-      if (dropped || still) { pop(el); return; }
+  /** Přehraje poslední tah na už překreslené šachovnici. Vrátí, za kolik milisekund figurka dopadne. */
+  function animateLast(entry) {
+    if (M.off()) return 0;
+    if (entry.rolled) return animateRoll(entry);
+    const { move, piece, target, captured, capturedAt, fused, joins } = entry, el = pieceAt(entry.at);
+    if (move.drop) { // stavění ze zásoby
+      const start = how.from || placeBox(slotOf(piece)), time = how.from ? 110 : 300;
       el.style.zIndex = 4;
-      el.animate([{ transform: placeSlot(piece) }, { transform: place(move.to) }], { duration: 260, easing: 'cubic-bezier(.3,.7,.3,1)' });
-      setTimeout(() => { el.style.zIndex = ''; pop(el); }, 260);
-      return;
+      el.animate([{ transform: start }, { transform: place(move.to) }], { duration: time, easing: 'cubic-bezier(.3,.2,.4,1)' });
+      M.hop(el, { time, high: 45, start: how.from ? M.HELD : undefined, bounce: 1.5 });
+      later(el, time, () => { el.style.zIndex = ''; ring(move.to, '#fff', 1.4); });
+      return time;
     }
-    const from = dropped ? move.to : move.from;
-    if (entry.fell && !calm && !document.hidden) {
+    const way = move.stand ? { time: 0, dx: 0 } : route(move), time = how.from ? 110 : way.time;
+    if (entry.fell) {
       const edge = around(cells.map((_, sq) => sq).filter(sq => E.onEdge(sq, game().state.ring - 1)), s => xy(s)[0] - 3.5, s => xy(s)[1] - 3.5);
       const riders = new Map(entry.fallen.map(([sq, code]) => [sq, addPiece(sq, code)]));
-      sink(edge.map(sq => cells[sq]), 260, edge.map(sq => riders.get(sq)));
+      sink(edge.map(sq => cells[sq]), time + 90, edge.map(sq => riders.get(sq)));
     }
     const mover = el || pieceAt(move.to); // mohla spadnout hned po svém tahu
-    if (!mover) return;
-    if (move.stand) { pop(mover); return; }
+    if (!mover) return time;
     if (fused) {
       const ghost = addPiece(move.to, target, true);
-      el.innerHTML = P.svg(piece); el.style.zIndex = 2;
-      slide(el, from, move.to, () => {
-        ghost.remove(); el.innerHTML = P.svg(fused); el.style.zIndex = '';
-        pop(el);
-      });
-      return;
+      dress(mover, piece);
+      travel(mover, way, { to: move.to, high: Math.max(26, way.high) });
+      later(mover, time, () => { ghost.remove(); dress(mover, fused); M.pop(mover, 1.25); burst(move.to, 'fuse', 14, 1.25); ring(move.to, '#25b765', 2.1); });
+      return time;
     }
-    if (dropped && !joins) return;
-    const ghost = captured ? addPiece(capturedAt, captured, true) : null;
-    slide(mover, from, move.to, () => { if (joins && !still && ghost.isConnected) enlist(ghost, capturedAt, joins); else ghost?.remove(); }, dropped ? 0 : move.dx);
-    if (move.castle) slide(pieceAt(move.castle[1]), move.castle[0], move.castle[1]);
+    if (captured) { const ghost = addPiece(capturedAt, captured, true); later(ghost, time, () => knock(ghost, capturedAt, captured, joins, way.dx)); }
+    if (move.promo) { // pěšec dojede ještě jako pěšec a na místě se roztočí v novou figurku
+      const badge = mover.querySelector(':scope > i');
+      dress(mover, piece); if (badge) badge.hidden = true;
+      if (!move.stand) travel(mover, way, { to: move.to, strike: !!captured });
+      later(mover, time + 40, () => {
+        const here = place(move.to);
+        mover.style.zIndex = 3;
+        mover.animate([{ transform: here }, { transform: here + ' translateY(-45%) scale(1.15) rotateY(360deg)', offset: 0.5, easing: 'ease-in' }, { transform: here + ' rotateY(720deg)' }], { duration: 560, easing: 'ease-out' });
+        later(mover, 270, () => { dress(mover, piece[0] + move.promo); burst(move.to, 'gold', 12, 1.2); });
+        later(mover, 560, () => { mover.style.zIndex = ''; if (badge) badge.hidden = false; ring(move.to, '#ffd02e', 1.9); M.hop(mover, { time: 1, bounce: 1.3 }); });
+      });
+      return time;
+    }
+    travel(mover, way, { to: move.to, strike: !!captured });
+    if (move.castle) { // věž krále přeskočí
+      const [from, to] = move.castle, rook = pieceAt(to), hold = how;
+      how = {}; travel(rook, route({ from, to }), { to, delay: 110, high: 46 }); how = hold;
+    }
+    return time;
+  }
+  /** Začátek partie: figurky spadnou na šachovnici ve vlně od kraje ke kraji. */
+  function deal() {
+    sound.after(0); sound.deal();
+    [...$('layer').children].forEach(el => { const [x, y] = xy(+el.dataset.at); M.land(el, 60 + x * 38 + (y > 3 ? 7 - y : y) * 45); });
+  }
+  /** Konec partie: poražený král se svalí a figurky vítěze ve vlně vyskočí. */
+  function finale(winner, king, wait) {
+    const [x, y] = xy(+king.dataset.at);
+    M.topple(king, wait + 120); sound.after(wait); sound.topple();
+    [...$('layer').children].forEach(el => {
+      const sq = el.dataset.at, p = game().state.board[sq];
+      if (!p || p[0] !== winner) return;
+      const [a, b] = xy(+sq); M.hop(el, { time: 300, high: 30, delay: wait + 640 + Math.hypot(a - x, b - y) * 75 });
+    });
   }
 
-  let dropped = false;
+  let how = {}; // jak hráč táhl: lifted = figurka už byla vybraná a zvednutá, from = kde ji pustil z prstu
   function render(live = false) {
     if (!room && !local && !camp) return;
     if (camp || (room && room.mustering)) { renderBuild(); return; }
@@ -1682,30 +1951,40 @@ const Modes = (() => {
     show('game');
     buildBoard(bottom());
     const g = game(), st = g.state, ply = g.moves.length, no = room ? room.no : 1, res = result();
+    let landing = 0; // za kolik milisekund dopadne právě tažená figurka
 
     if (!shown || shown.no !== no || shown.ply !== ply || shown.g !== g) {
       const step = shown && shown.no === no && ply === shown.ply + 1;
       sel = null; $('ask').hidden = true; cancelDrag();
       if (sheetFor === 'promo') closeSheet();
       $('layer').textContent = '';
+      document.querySelectorAll('.taken span').forEach(x => { x.style.visibility = ''; }); // figurka, která tam ještě letěla
       st.board.forEach((p, sq) => { if (p) addPiece(sq, p); });
       if (step) {
         const last = g.log[ply - 1];
-        animateLast(last, dropped);
+        const time = animateLast(last);
+        sound.after(time);
         if (last.fell) sound.fall();
         last.move.drop ? sound.place() : last.fused ? sound.fuse() : last.captured ? sound.take() : sound.move();
         if (last.rolled) sound.roll();
-        if (g.check && !g.over) sound.check();
+        if (g.check && !g.over) { sound.check(); const k = pieceAt(st.board.indexOf(st.turn + 'K')); if (k) M.shake(k, time + (last.rolled ? 560 : 120)); }
+        landing = time + (last.rolled ? 530 : last.fell ? 450 : 0);
         if (room && st.turn === room.color) navigator.vibrate?.(30);
       }
       shown = { no, ply, g };
-      if (draft) reveal();
+      if (draft) reveal(); else if (!step && !ply && !res) deal();
     }
-    dropped = false;
+    how = {};
+    const lost = res?.winner && pieceAt(st.board.indexOf(E.other(res.winner) + 'K'));
+    if (lost && !lost.classList.contains('down')) {
+      if (!wasOver && live) finale(res.winner, lost, landing);
+      lost.classList.add('down');
+    }
     if (!!res !== wasOver) {
       wasOver = !!res;
-      if (res && live) sound.end();
+      if (res && live) { sound.after(landing + (res.winner ? 700 : 0)); sound.end(); }
     }
+    sound.after(0);
     paintMode(res); paintSquares(); paintBars(res); paintNote(res); paintActions(res);
     document.title = room && room.myTurn ? 'Your move – Chess Remix' : 'Chess Remix';
   }
@@ -1735,6 +2014,8 @@ const Modes = (() => {
     const g = game(), st = g.state, last = g.log[g.log.length - 1], ms = targets();
     const warn = !result() && E.untilFall(st) <= E.VARIANTS[g.variant].warn, ready = standing();
     const king = g.check ? st.board.indexOf(st.turn + 'K') : -1, foes = g.check && (round() || belted()) ? E.checkers(st) : [];
+    $('layer').querySelectorAll('[data-at]').forEach(d => d.classList.toggle('up', +d.dataset.at === sel));
+    const [sx, sy] = typeof sel === 'number' ? xy(sel) : [3.5, 7];
     cells.forEach((b, sq) => {
       const p = st.board[sq], m = ms.find(x => x.to === sq && !x.stand), gone = !E.alive(sq, st.ring);
       let c = b.base;
@@ -1745,7 +2026,7 @@ const Modes = (() => {
       if (gone) c += ' gone';
       else if (warn && E.onEdge(sq, st.ring)) c += ' warn';
       if (ready.some(x => x.from === sq)) c += ' ready';
-      if (m) c += m.fuse ? ' merge' : p || m.ep ? ' hit' : ' to';
+      if (m) { const [x, y] = xy(sq); c += m.fuse ? ' merge' : p || m.ep ? ' hit' : ' to'; b.style.setProperty('--far', Math.round(Math.hypot(x - sx, y - sy))); }
       b.className = c; b.disabled = gone;
       b.setAttribute('aria-label', E.name(sq) + (p ? ', ' + (p[0] === 'w' ? 'white ' : 'black ') + word(p) : '') + (m ? (m.fuse ? ', merge here' : m.drop ? ', can place here' : ', can move here') : ''));
     });
@@ -1846,10 +2127,11 @@ const Modes = (() => {
     if (room) { if (room.play(str)) push(); } else if (local.play(str)) render(true);
   }
   async function commit(ms) {
+    how.lifted = sel !== null && !how.from;
     sel = null; $('ask').hidden = true;
     if (!ms[0].promo) { send(E.moveStr(ms[0])); return; }
-    const wasDropped = dropped, promo = await promoSheet(game().state.turn);
-    dropped = wasDropped && !!promo;
+    const held = !!how.from, promo = await promoSheet(game().state.turn);
+    how = held ? { from: place(ms[0].to) } : {}; // přetažený pěšec už na poslední řadě stojí, jinak vyrazí ze svého pole
     if (promo) send(E.moveStr(ms.find(m => m.promo === promo)));
     else redraw();
   }
@@ -1880,9 +2162,21 @@ const Modes = (() => {
     pick.onclick = () => { box.hidden = true; sel = m.to; render(); };
   }
 
-  let drag = null;
+  let drag = null, overSq = null;
+  /** Zvýrazní pole, na které by tažená figurka právě teď dopadla. */
+  function over(sq) {
+    if (sq === overSq) return;
+    cells[overSq]?.classList.remove('over');
+    overSq = sq;
+    cells[sq]?.classList.add('over');
+  }
   function cancelDrag() {
-    if (drag?.el) { if (drag.hand) drag.el.remove(); else { drag.el.classList.remove('drag'); drag.el.style.transform = place(drag.sq); } }
+    if (drag?.el) {
+      const el = drag.el, from = el.style.transform;
+      over(null);
+      if (drag.hand) el.remove();
+      else { el.classList.remove('drag'); el.style.transform = place(drag.sq); if (!M.off()) el.animate([{ transform: from }, { transform: place(drag.sq) }], { duration: 200, easing: 'cubic-bezier(.3,.7,.3,1)' }); }
+    }
     drag = null; $('world').style.transform = '';
   }
   const board = $('board');
@@ -1897,7 +2191,7 @@ const Modes = (() => {
   function endPan() {
     const w = $('world'), at = w.style.transform;
     drag = null; w.style.transform = '';
-    if (!calm) w.animate?.([{ transform: at }, { transform: 'none' }], { duration: 140, easing: 'ease-out' });
+    if (!M.off()) w.animate([{ transform: at }, { transform: 'none' }], { duration: 140, easing: 'ease-out' });
   }
   function squareFrom(e) {
     const r = board.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 8, y = Math.floor((e.clientY - r.top) / r.height * 8);
@@ -1934,6 +2228,12 @@ const Modes = (() => {
     }
     const r = board.getBoundingClientRect(), c = r.width / 8;
     drag.el.style.transform = `translate(${e.clientX - r.left - c / 2}px, ${e.clientY - r.top - c / 2}px)`;
+    // figurka v prstech se kýve podle toho, jak rychle s ní jede do strany
+    const el = drag.el, swing = Math.max(-16, Math.min(16, (e.clientX - (drag.last ?? e.clientX)) * 1.6));
+    drag.last = e.clientX; el.style.setProperty('--swing', swing + 'deg');
+    clearTimeout(drag.calm); drag.calm = setTimeout(() => el.style.setProperty('--swing', '0deg'), 70);
+    const sq = squareFrom(e);
+    over(sq !== null && targets().some(m => m.to === sq) ? sq : null);
   });
   onDrag('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -1942,8 +2242,10 @@ const Modes = (() => {
     if (!d.el) { drag = null; if (d.hand) tapHand(d.hand); else if (sq === d.sq) tap(sq); return; }
     const ms = sq === null ? [] : targets().filter(m => m.to === sq);
     if (!ms.length) { cancelDrag(); if (d.hand || sq !== d.sq) sel = null; render(); return; }
-    drag = null; d.el.classList.remove('drag'); d.el.style.transform = place(sq);
-    dropped = true; commit(ms);
+    drag = null; over(null);
+    how = { from: d.el.style.transform };
+    d.el.classList.remove('drag'); d.el.style.transform = place(sq);
+    commit(ms);
   });
   onDrag('pointercancel', () => { cancelDrag(); if (game()) render(); });
   addEventListener('keydown', e => {
@@ -2008,33 +2310,43 @@ const Modes = (() => {
       el.style.backgroundColor = `var(--${(x + y) % 2 ? 'dark' : 'light'})`;
       cells.push({ x, y, el });
     }
+    const fx = (el, dust, color) => {
+      const [x, y] = el.cell.map((v, i) => v + (el.off?.[i] || 0) + 0.5), at = [box, (x + (el.slid || 0)) * 20, y * 33.333, box.clientWidth / 5];
+      M.burst(...at, M.DUST[dust], 11); M.ring(...at, color);
+    };
     m.demo({
       cells,
       piece: (code, x, y) => Object.assign(put('b', x, y, P.svg(code)), { cell: [x, y] }),
       dot: (x, y) => { const d = put('s', x, y); setTimeout(() => d.classList.add('on'), 30); },
       /** Počká; false = ukázka mezitím začala znovu nebo se přepnula varianta. */
-      wait: ms => new Promise(ok => setTimeout(() => ok(run === demoRun), calm ? 0 : ms)),
+      wait: ms => new Promise(ok => setTimeout(() => ok(run === demoRun), M.calm ? 0 : ms)),
       hop(el, dx, dy, duration) {
         const [ax, ay] = el.off || [0, 0], at = (x, y) => `translate(${x * 100}%, ${y * 100}%)`;
         el.off = [ax + dx, ay + dy];
         el.style.transform = at(...el.off);
-        if (!calm) el.animate([{ transform: at(ax, ay) }, { transform: at(ax + dx / 2, ay + dy / 2 - 0.65), offset: 0.5 }, { transform: at(...el.off) }], { duration, easing: 'ease-in-out' });
+        if (M.off()) return;
+        el.animate([{ transform: at(ax, ay) }, { transform: at(...el.off) }], { duration, easing: 'cubic-bezier(.35,.1,.65,.9)' });
+        M.hop(el, { time: duration, high: 55, bounce: 1.3 });
       },
-      swap(el, code) { el.innerHTML = P.svg(code); pop(el); },
+      /** Figurka se promění v jinou: fúze zeleně, sebraná figurka změní barvu. */
+      swap(el, code) { const merged = code.length > 2; el.innerHTML = P.svg(code); M.pop(el, merged ? 1.25 : 1); fx(el, merged ? 'fuse' : code[0], merged ? '#25b765' : '#fff'); },
+      hit(el, code) { fx(el, code[0], '#fff'); el.remove(); },
       pop,
       slide(el, dx, duration) {
         const start = el.style.transform || 'none', end = `translateX(${(el.slid = (el.slid || 0) + dx) * 100}%)`;
         el.style.transform = end;
-        if (!calm) el.animate([{ transform: start }, { transform: end }], { duration, easing: 'ease-in-out' });
+        if (M.off()) return;
+        el.animate([{ transform: start }, { transform: end }], { duration, easing: 'ease-in-out' });
+        M.sway(el, Math.sign(dx), 0, duration);
       },
       /** Pás v prostřední řadě, jede doprava; vrátí funkci, která ho popožene o jedno pole. */
       belt() { const el = put('div', 0, 0, '<div class="r"><i></i></div>'); el.style.cssText = ''; el.className = 'belts'; return ms => runBelt(el.querySelector('i'), 0, ms); },
-      alarm(el) { const c = cells.find(i => i.x === el.cell[0] && i.y === el.cell[1]); c.el.style.backgroundColor = 'var(--red)'; },
+      alarm(el) { const c = cells.find(i => i.x === el.cell[0] && i.y === el.cell[1]); c.el.style.backgroundColor = 'var(--red)'; M.shake(el, 80); },
       sink(edge, riders) {
         const sorted = around([...edge], c => c.x - 2, c => c.y - 1);
         sorted.forEach(c => { c.el.classList.remove('warn'); c.el.classList.add('gone'); });
         const on = sorted.map(c => riders.find(p => p.cell[0] === c.x && p.cell[1] === c.y));
-        if (calm) riders.forEach(p => p.remove()); else sink(sorted.map(c => c.el), 0, on);
+        if (M.off()) riders.forEach(p => p.remove()); else sink(sorted.map(c => c.el), 0, on);
       },
     });
   }
