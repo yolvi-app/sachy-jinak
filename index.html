@@ -274,8 +274,10 @@ const Engine = (() => {
     vanish8: { falls: [16, 32], warn: 6 },
     // Původní pomalejší rozvrh. Nová hra ho už nenabízí, jen se podle něj dohrají partie rozehrané ve starší verzi.
     vanish: { falls: [26, 52], warn: 6 },
-    // Sebraná figurka přejde k soupeři do zásoby a ten ji místo tahu postaví na prázdné pole.
-    recruit: { drops: true },
+    // Sebraná figurka přejde k soupeři do zásoby a ten ji místo tahu postaví na prázdné pole. drops = na kolik řad
+    // od svého kraje smí stavět. Starší `recruit` s celou šachovnicí už hra nenabízí, jen se podle něj dohrají rozehrané partie.
+    recruit4: { drops: 4 },
+    recruit: { drops: 8 },
     // Sloupce a a h spolu sousedí, šachovnice je válec.
     round: { wrap: true },
     // Každý si zadní řadu poskládá sám za tolik bodů, kolik stojí ta normální.
@@ -436,7 +438,10 @@ const Engine = (() => {
     }
     if (rules.drops) {
       for (const drop of new Set(st.hand[turn])) {
-        for (let to = 0; to < 64; to++) if (!board[to] && (drop !== 'P' || (to >= 8 && to < 56))) out.push({ to, drop });
+        for (let to = 0; to < 64; to++) {
+          const row = turn === 'w' ? to >> 3 : 7 - (to >> 3); // 0 = moje první řada
+          if (!board[to] && row < rules.drops && (drop !== 'P' || (row > 0 && row < 7))) out.push({ to, drop });
+        }
       }
     }
     return out;
@@ -1193,29 +1198,29 @@ const Modes = (() => {
         ${list(['Your king can’t be on the edge when it falls. Your last move before that has to take it inside. If it can’t get there, you lose.',
           'Castling leaves your king on the edge.', 'When the edge falls, the last row moves closer. If your pawn is already on it, tap the pawn to promote it. That uses your turn.'])}`,
     },
-    recruit: {
+    recruit4: {
       name: 'Recruit',
-      pitch: 'Pieces you capture join your side. Place them on the board when you need them.',
+      pitch: 'Pieces you capture join your side. Place them on your half of the board when you need them.',
       share: 'Play Recruit with me, chess where captured pieces switch sides:',
       quiet: 'a capture, a placed piece or a pawn move',
-      demoLabel: 'Demo: a white knight captures a black rook. The rook turns white, lands on an empty square and gives check. Play again.',
+      demoLabel: 'Demo: a white knight captures a black rook. The rook turns white, lands on White’s side and gives check. Play again.',
       async demo(s) {
         const king = s.piece('bK', 4, 0), rook = s.piece('bR', 3, 1), knight = s.piece('wN', 1, 2);
-        s.piece('bP', 4, 1);
+        s.piece('bP', 3, 0);
         if (!await s.wait(900)) return;
         s.hop(knight, 2, -1, 480);
         if (!await s.wait(480)) return;
-        s.swap(rook, 'wR'); s.hop(rook, -1, 1, 420);
+        s.swap(rook, 'wR'); s.hop(rook, -3, 0, 420);
         if (!await s.wait(1000)) return;
-        s.hop(rook, -2, -2, 560);
+        s.hop(rook, 4, 1, 560);
         if (!await s.wait(560)) return;
         s.pop(rook); s.alarm(king);
       },
-      rules: () => `<p>Normal chess rules apply and checkmate wins. But captured pieces come back.</p>
+      rules: (half = true) => `<p>Normal chess rules apply and checkmate wins. But captured pieces come back.</p>
         <h3>How recruiting works</h3>
-        ${list(['A piece you capture changes to your color and waits next to your name.', 'On your turn you can place one waiting piece on any empty square instead of making a move.', 'A placed piece can block a check, give check or even checkmate right away.'])}
+        ${list(['A piece you capture changes to your color and waits next to your name.', `On your turn you can place one waiting piece on any empty square${half ? ' on your half of the board' : ''} instead of making a move.`, ...(half ? ['Your half is the four rows on your side.'] : []), 'A placed piece can block a check, give check or even checkmate right away.'])}
         <h3>Watch out</h3>
-        ${list(['Your opponent recruits too. Every piece you lose can come back against you.', 'You can’t place a pawn on the first or last row.',
+        ${list(['Your opponent recruits too. Every piece you lose can come back against you.', half ? 'You can’t place a pawn on your first row.' : 'You can’t place a pawn on the first or last row.',
           'A promoted piece has a small pawn on it. When it’s captured, it turns back into a pawn.', 'A rook you placed can’t castle.'])}`,
     },
     round: {
@@ -1288,8 +1293,9 @@ const Modes = (() => {
         ${list(['A piece on a belt will be somewhere else next round. Aim at where things are going.', 'A bishop on a belt keeps switching between light and dark squares.', 'A pawn that just moved two squares can still be captured en passant, right behind where it is now.'])}`,
     },
   };
-  // Partie rozehrané před zkrácením rozvrhu; na úvodní obrazovce už místo nich je `newer`.
+  // Partie rozehrané podle starších pravidel; na úvodní obrazovce už místo nich je `newer`.
   all.vanish = { ...all.vanish8, newer: 'vanish8', rules: () => all.vanish8.rules(13, 26) };
+  all.recruit = { ...all.recruit4, newer: 'recruit4', rules: () => all.recruit4.rules(false) };
   return all;
 })();
 
@@ -1781,7 +1787,9 @@ const Modes = (() => {
     else if (room && !net.connected) t = 'You’re offline. Your move will be sent when the connection is back.';
     else if (room && room.drawFromPeer && !room.drawOffered) t = 'Your opponent offers a draw.';
     else if (typeof sel === 'string') {
-      t = !targets().length ? `A ${P.WORDS[sel]} can’t stop this check.` : `Tap an empty square to place the ${P.WORDS[sel]}.` + (sel === 'P' ? ' Not on the first or last row.' : '');
+      const half = E.VARIANTS[g.variant].drops < 8;
+      t = !targets().length ? `A ${P.WORDS[sel]} can’t stop this check.` : `Tap an empty square${half ? ' on your half' : ''} to place the ${P.WORDS[sel]}.`
+        + (sel !== 'P' ? '' : half ? ' Not on your first row.' : ' Not on the first or last row.');
     } else if (sel !== null && st.board[sel]) {
       t = describe(st.board[sel]);
       if (targets().some(m => m.fuse)) t += ' Merges on the green square.';
@@ -1947,11 +1955,11 @@ const Modes = (() => {
 
   /* ---------- Listy zespodu ---------- */
   const sheet = $('sheet');
-  let sheetFor = null, sheetDone = null;
+  let sheetFor = null, sheetDone = null, sheetPressed = false;
   function openSheet(kind, html) {
     closeSheet();
     return new Promise(done => {
-      sheetFor = kind; sheetDone = done; sheet.innerHTML = html;
+      sheetFor = kind; sheetDone = done; sheetPressed = false; sheet.innerHTML = html;
       sheet.showModal(); sheet.scrollTop = 0;
     });
   }
@@ -1962,7 +1970,12 @@ const Modes = (() => {
     done?.(value);
   }
   sheet.addEventListener('close', () => { if (sheetDone && !sheet.open) closeSheet(); });
+  // Výběr proměny se otevře už při zvednutí prstu a telefon pak totéž ťuknutí pošle ještě jako click, který dopadne
+  // na list nebo vedle něj. Počítá se proto jen ťuknutí, které na otevřeném listu i začalo (detail 0 = klávesnice).
+  sheet.addEventListener('pointerdown', () => { sheetPressed = true; });
   sheet.addEventListener('click', e => {
+    if (e.detail && !sheetPressed) return;
+    sheetPressed = false;
     const b = e.target.closest('[data-v]');
     if (b) closeSheet(b.dataset.v || null);
     else if (e.target === sheet && e.clientY < sheet.getBoundingClientRect().top) closeSheet();
