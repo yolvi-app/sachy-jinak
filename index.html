@@ -62,8 +62,8 @@ h2 { font-size: 26px; font-weight: 800; line-height: 1.1; }
 .demo s.on { opacity: .85; transition: opacity .25s; }
 .pitch { padding: 16px 16px 20px; font-size: 18px; max-width: 42ch; text-wrap: pretty; }
 /* Výběr verze: všechny jsou vidět najednou */
-.modes { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
-.modes button { flex: none; min-height: 44px; padding: 6px 13px; border-radius: 12px; background: var(--deep); font-weight: 700; font-size: 17px; }
+.modes { display: flex; flex-wrap: wrap; gap: 8px 6px; padding: 0 16px 14px; }
+.modes button { flex: none; min-height: 44px; padding: 6px min(13px, calc(5vw - 9px)); border-radius: 12px; background: var(--deep); font-weight: 700; font-size: 16px; }
 .modes button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
 
 /* Láva a mizející okraj */
@@ -178,6 +178,14 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 .promo.price { margin-top: 14px; } .promo.price div { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; text-align: center; line-height: 1.2; } .price .piece { height: auto; aspect-ratio: 1; }
 .promo button { background: var(--dark); border-radius: 12px; padding: 6px 6px 8px; font-weight: 700; font-size: 15px; }
 
+/* Běžící pásy: --n = kolik polí je pás dlouhý; vzorek přesahuje o pole na každou stranu, takže při jízdě nikde nechybí */
+.belts { display: none; position: absolute; inset: 37.5% 0; pointer-events: none; --n: 8; } .belted .belts { display: block; }
+.belts div { position: relative; height: 50%; overflow: hidden; background: rgb(20 34 79 / .13); box-shadow: inset 0 calc(var(--board) / 160) var(--ink), inset 0 calc(var(--board) / -160) var(--ink); }
+.belts i { position: absolute; inset: 0 calc(-100% / var(--n)); background-size: calc(100% / (var(--n) + 2)) 100%; }
+.belts .r i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M-6 36L8 50L-6 64M94 36L108 50L94 64' fill='none' stroke='%2314224f' stroke-width='9' stroke-linecap='round' stroke-linejoin='round' stroke-opacity='.5'/%3E%3C/svg%3E"); }
+.belts .l i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M6 36L-8 50L6 64M106 36L92 50L106 64' fill='none' stroke='%2314224f' stroke-width='9' stroke-linecap='round' stroke-linejoin='round' stroke-opacity='.5'/%3E%3C/svg%3E"); }
+.demo .belts { display: block; inset: 33.333% 0; --n: 5; } .demo .belts div { height: 100%; } .demo .belts i { width: auto; height: auto; }
+
 /* Stavění armády: každý kousek pásku je jedna figurka, dlouhý podle své ceny */
 .left { padding: 6px 16px 10px; font-size: 40px; font-weight: 900; line-height: 1; letter-spacing: -.01em; }
 .meter { display: flex; margin: 0 16px 18px; height: 16px; border-radius: 5px; overflow: hidden; background: var(--deep); }
@@ -239,7 +247,7 @@ dialog ul { padding-left: 20px; display: grid; gap: 6px; }
 <main id="game" class="screen" hidden>
   <header class="top"><button class="icon" data-home aria-label="Home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="mode"></h2><button id="sound" class="icon" aria-label="Sound"></button><button class="icon" data-rules aria-label="Rules">?</button></header>
   <div id="barTop" class="bar"></div>
-  <div id="board" class="board"><div id="world"><div id="peekL" class="peek" aria-hidden="true"></div><div id="squares" role="group" aria-label="Chessboard"></div><div id="peekR" class="peek" aria-hidden="true"></div><div id="layer" class="layer"></div></div><div id="ask" class="ask" hidden></div></div>
+  <div id="board" class="board"><div id="world"><div id="peekL" class="peek" aria-hidden="true"></div><div id="squares" role="group" aria-label="Chessboard"></div><div id="peekR" class="peek" aria-hidden="true"></div><div id="belts" class="belts" aria-hidden="true"><div class="l"><i></i></div><div class="r"><i></i></div></div><div id="layer" class="layer"></div></div><div id="ask" class="ask" hidden></div></div>
   <div id="barBottom" class="bar"></div>
   <p id="note" class="note" role="status"></p>
   <div id="actions" class="actions"></div>
@@ -270,6 +278,8 @@ const Engine = (() => {
     round: { wrap: true },
     // Každý si zadní řadu poskládá sám za tolik bodů, kolik stojí ta normální.
     army: { army: 31 },
+    // Po každém kole (po tahu černého) popojedou dvě prostřední řady o jedno pole dokola: 4. řada k h, 5. řada k a.
+    belts: { belts: true },
   };
 
   // Spojit jde jen to, co figurce opravdu přidá nový pohyb (dáma + věž by bylo k ničemu).
@@ -379,13 +389,26 @@ const Engine = (() => {
     return hit;
   }
   const wraps = st => !!VARIANTS[st.variant].wrap;
+
+  /** Kam pás odveze to, co stojí na `sq` (back = odkud to přivezl). Mimo pásy se nic nehýbe. */
+  function ride(sq, back = false) {
+    const d = { 3: 1, 4: -1 }[sq >> 3] || 0;
+    return (sq & 56) | ((sq + (back ? -d : d)) & 7);
+  }
+  const shift = board => board.map((_, sq) => board[ride(sq, true)]);
+  /** Šachovnice tak, jak ji uvidí soupeř, až bude moct brát: po tahu černého ještě popojedou pásy.
+   *  Podle ní se pozná šach i to, kam černý smí. */
+  const ahead = st => (VARIANTS[st.variant].belts && st.turn === 'b' ? shift(st.board) : st.board);
   /** Napadá soupeř krále téhle barvy? (Bez ohledu na lávu.) */
-  const kingHit = (st, color) => attacked(st.board, st.board.indexOf(color + 'K'), other(color), st.ring, wraps(st));
+  function kingHit(st, color) {
+    const board = color === st.turn ? ahead(st) : st.board;
+    return attacked(board, board.indexOf(color + 'K'), other(color), st.ring, wraps(st));
+  }
   /** Pole figurek, které dávají šach tomu, kdo je na tahu. */
   function checkers(st) {
-    const king = st.board.indexOf(st.turn + 'K'), out = new Set();
-    st.board.forEach((p, s) => { if (p && p[0] !== st.turn) eachAttack(st.board, s, st.ring, wraps(st), to => { if (to === king) out.add(s); }); });
-    return [...out];
+    const board = ahead(st), king = board.indexOf(st.turn + 'K'), out = new Set();
+    board.forEach((p, s) => { if (p && p[0] !== st.turn) eachAttack(board, s, st.ring, wraps(st), to => { if (to === king) out.add(s); }); });
+    return board === st.board ? [...out] : [...out].map(s => ride(s, true)); // pole, kde stojí teď
   }
 
   /** Stojí král na okraji, který spadne dřív, než bude jeho barva příště na tahu? */
@@ -443,7 +466,7 @@ const Engine = (() => {
     const { board, turn, castle } = st, foe = other(turn), row = turn === 'w' ? 0 : 56;
     if (from !== row + 4) return;
     const can = side => castle.includes(turn === 'w' ? side : side.toLowerCase());
-    const safe = sq => !attacked(board, sq, foe, 0, wraps(st));
+    const seen = ahead(st), safe = sq => !attacked(seen, sq, foe, 0, wraps(st));
     if (can('K') && !board[row + 5] && !board[row + 6] && safe(row + 4) && safe(row + 5)) {
       out.push({ from, to: row + 6, castle: [row + 7, row + 5] });
     }
@@ -486,6 +509,12 @@ const Engine = (() => {
       ...(VARIANTS[st.variant].drops && supply(st, m)),
     };
   }
+  /** Po tahu černého popojedou pásy. Pěšce, který právě skočil o dvě, jde brát mimochodem i na novém místě. */
+  function roll(st) {
+    if (!VARIANTS[st.variant].belts || st.turn !== 'w') return st;
+    const board = shift(st.board), ep = st.ep < 0 ? -1 : ride(st.ep - 8) + 8;
+    return { ...st, board, ep: ep >= 0 && !board[ep] ? ep : -1 };
+  }
   /** Když došel čas, okraj spadne i se vším, co na něm stojí. */
   function settle(st) {
     if (untilFall(st) > 0) return st;
@@ -493,9 +522,9 @@ const Engine = (() => {
     const pawn = st.ep + (st.turn === 'w' ? -8 : 8);
     return { ...st, board, ring, castle: '', half: 0, ep: st.ep >= 0 && board[pawn] ? st.ep : -1 };
   }
-  const apply = (st, m) => settle(step(st, m));
+  const apply = (st, m) => settle(roll(step(st, m)));
 
-  const legal = st => pseudo(st).filter(m => !inCheck(step(st, m), st.turn)); // na šach se odpovídá ještě před pádem okraje
+  const legal = st => pseudo(st).filter(m => !inCheck(roll(step(st, m)), st.turn)); // na šach se odpovídá ještě před pádem okraje
   const moveStr = m => (m.drop ? m.drop + '@' : name(m.from)) + name(m.to) + (m.promo ? m.promo.toLowerCase() : '');
 
   function key(st) {
@@ -505,8 +534,10 @@ const Engine = (() => {
       + (st.hand ? [st.hand.w, st.hand.b, ...st.made].join() : '');
   }
 
-  function bareKings(board) {
+  function bareKings({ board, variant }) {
     const rest = board.filter(p => p && p[1] !== 'K');
+    // Na pásech dá bílý mat i s jedním lehkým kusem: černému králi vezme únik okraj, přes který ho pás převeze.
+    if (VARIANTS[variant].belts && rest.some(p => p[0] === 'w')) return false;
     return !rest.length || (rest.length === 1 && (rest[0].slice(1) === 'B' || rest[0].slice(1) === 'N'));
   }
 
@@ -528,7 +559,7 @@ const Engine = (() => {
       const last = this.keys[this.keys.length - 1];
       this.over = null; // {winner: 'w'|'b'|null, why}
       if (!this.legal.length) this.over = this.check ? { winner: other(st.turn), why: kingHit(st, st.turn) ? 'mate' : 'lava' } : { winner: null, why: 'stalemate' };
-      else if (!st.hand && bareKings(st.board)) this.over = { winner: null, why: 'material' };
+      else if (!st.hand && bareKings(st)) this.over = { winner: null, why: 'material' };
       else if (this.keys.filter(k => k === last).length >= 3) this.over = { winner: null, why: 'repetition' };
       else if (st.half >= 100) this.over = { winner: null, why: 'fifty' };
     }
@@ -539,12 +570,14 @@ const Engine = (() => {
       if (!m) return null;
       const st = this.state;
       const capturedAt = takesAt(st, m), gain = joins(st, m);
-      const before = step(st, m), next = settle(before);
+      const plain = step(st, m), before = roll(plain), next = settle(before);
       this.log.push({
         move: m, piece: m.drop ? st.turn + m.drop : st.board[m.from], target: st.board[m.to],
         captured: m.fuse || m.stand ? null : st.board[capturedAt], capturedAt,
         fused: m.fuse ? next.board[m.to] : null,
         joins: gain ? st.turn + gain : null, // co z braní přibylo do zásoby
+        rolled: before !== plain, // popojely s tímhle tahem pásy?
+        at: before !== plain ? ride(m.to) : m.to, // kde figurka stojí po tahu
         fell: next.ring > st.ring, // spadl s tímhle tahem okraj?
         fallen: before.board.flatMap((p, sq) => (p && !next.board[sq] ? [[sq, p]] : [])),
       });
@@ -562,7 +595,7 @@ const Engine = (() => {
     }
   }
 
-  return { VARIANTS, COST, CLASSIC, armyCost, validArmy, randomArmy, HAND, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, checkers, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
+  return { VARIANTS, COST, CLASSIC, armyCost, validArmy, randomArmy, HAND, Game, initial, fromFen, legal, apply, inCheck, doomed, attacked, checkers, ride, alive, onEdge, untilFall, fusionOf, moveStr, name, parse, other };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;
 
@@ -1099,6 +1132,15 @@ const Modes = (() => {
     return `<svg class="wrap" viewBox="0 0 8 3" role="img" aria-label="A rook leaves the board on the right and comes back on the left.">${cells}<g fill="none" stroke="var(--ink)" stroke-width=".13" stroke-linecap="round" stroke-linejoin="round"><path d="M6.1 1.5H8M0 1.5H2.5"/>${arrow(7.75, 1.5)}${arrow(2.5, 1.5)}</g><svg x="5" y="1" width="1" height="1" viewBox="-4 -4 108 108">${P.svg('wR')}</svg></svg>`;
   };
 
+  /** Dva pásy se šipkami, věž, kterou jeden odveze o pole dál, a jezdec, který vyjede z kraje a přijede na druhé straně. */
+  const beltPicture = () => {
+    let cells = '';
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 8; x++) cells += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="var(--${(x + y) % 2 ? 'dark' : 'light'})"/>`;
+    const arrow = (x, y, d) => `<path d="M${x} ${y}h${d}m${-d * 0.32} -.26l${d * 0.32} .26l${-d * 0.32} .26"/>`;
+    const piece = (code, x, y, o = 1) => `<svg x="${x}" y="${y}" width="1" height="1" viewBox="-4 -4 108 108" opacity="${o}">${P.svg(code)}</svg>`;
+    return `<svg class="wrap" viewBox="0 0 8 2" role="img" aria-label="The upper belt moves left, the lower belt moves right. A piece leaving on one side comes back on the other.">${cells}<g fill="none" stroke="var(--ink)" stroke-width=".11" stroke-linecap="round" stroke-linejoin="round">${arrow(4.4, 0.5, -0.9)}${arrow(3, 1.5, 0.9)}${arrow(0.98, 0.5, -0.9)}</g>${piece('bR', 4.4, 0)}${piece('bR', 2.5, 0, 0.35)}${piece('wN', 2, 1)}${piece('wN', 3.95, 1, 0.35)}${piece('bB', 1, 0)}${piece('bB', 7, 0, 0.35)}</svg>`;
+  };
+
   return {
     fusion: {
       name: 'Fusion',
@@ -1217,6 +1259,32 @@ const Modes = (() => {
         <h3>Watch out</h3>
         ${list(['You can castle only with a rook that starts in a corner.', 'A few strong pieces can’t guard everything. An army of queens leaves gaps.', 'After a rematch you swap colors and both build again.'])}`,
     },
+    belts: {
+      name: 'Conveyor',
+      pitch: 'The two middle rows are conveyor belts. Every round they move and carry the pieces along.',
+      share: 'Play Conveyor with me, chess where the middle of the board keeps moving:',
+      quiet: 'a capture or a pawn move',
+      demoLabel: 'Demo: the middle row moves to the right twice and brings a white rook in front of the black king. Play again.',
+      async demo(s) {
+        const run = s.belt(), king = s.piece('bK', 3, 0), rook = s.piece('wR', 1, 1);
+        const all = [rook, s.piece('bN', 4, 1), s.piece('bN', -1, 1)];
+        s.piece('bP', 4, 0); s.piece('wP', 0, 2); s.piece('wP', 1, 2);
+        for (const pause of [900, 800]) {
+          if (!await s.wait(pause)) return;
+          run(560); all.forEach(el => s.slide(el, 1, 560));
+        }
+        if (!await s.wait(560)) return;
+        s.pop(rook); s.alarm(king);
+      },
+      rules: () => `<p>Normal chess rules apply and checkmate wins. But the two middle rows are conveyor belts.</p>
+        ${beltPicture()}
+        <h3>How the belts work</h3>
+        ${list(['Every time Black has moved, both belts move one square and carry their pieces along.', 'The arrows show which way each belt goes.', 'A piece that rides off one side comes back on the other. Normal moves can’t cross the edge.'])}
+        <h3>Check</h3>
+        ${list(['For Black, what counts is the board after the belts have moved. A belt can bring an attack to the king, or carry it away.', 'When you’re in check, the piece giving it has a red frame.'])}
+        <h3>Watch out</h3>
+        ${list(['A piece on a belt will be somewhere else next round. Aim at where things are going.', 'A bishop on a belt keeps switching between light and dark squares.', 'A pawn that just moved two squares can still be captured en passant, right behind where it is now.'])}`,
+    },
   };
 })();
 
@@ -1256,6 +1324,7 @@ const Modes = (() => {
       fuse() { tone(220, 440, 0, 0.2, 0.22); tone(660, 440, 0, 0.2, 0.22); tone(880, 880, 0.2, 0.35, 0.2, 'sine'); },
       fall() { tone(170, 38, 0.26, 0.9, 0.5, 'sawtooth'); tone(90, 30, 0.3, 1.1, 0.4); },
       march() { for (let i = 0; i < 8; i++) tone(200 + i * 32, 110 + i * 16, 0.25 + i * 0.09, 0.09, 0.3); },
+      roll() { tone(70, 105, 0.26, 0.4, 0.3, 'sawtooth'); tone(180, 150, 0.62, 0.07, 0.25); },
       check() { tone(740, 740, 0.08, 0.1, 0.2); tone(980, 980, 0.2, 0.16, 0.2); },
       end() { [392, 523, 659].forEach((f, i) => tone(f, f, 0.15 + i * 0.13, 0.4, 0.2)); },
     };
@@ -1449,6 +1518,7 @@ const Modes = (() => {
   let boardFor = null, spin = 0, spun = 0; // spin = o kolik sloupců je kulatá šachovnice pootočená
   const cells = [], peeks = [];
   const round = () => !!E.VARIANTS[game().variant].wrap;
+  const belted = () => !!E.VARIANTS[game().variant].belts;
   /** Pole na místě [x, y] obrazovky. U kulaté šachovnice je sloupec -1 a 8 to, co je za okrajem. */
   const sqAt = (x, y) => { const c = (x + spin) & 7; return boardFor === 'w' ? (7 - y) * 8 + c : y * 8 + 7 - c; };
   function buildBoard(color) {
@@ -1530,9 +1600,38 @@ const Modes = (() => {
     setTimeout(() => { ghost.remove(); const s = slotOf(code); if (s) pop(s); }, 420);
   }
 
+  /** Popojede vzorek pásu o jedno pole a tím je zase tam, kde byl. */
+  function runBelt(i, delay, duration) {
+    const n = +getComputedStyle(i).getPropertyValue('--n') + 2, d = i.parentNode.className === 'l' ? -1 : 1;
+    if (!calm) i.animate?.([{ transform: 'none' }, { transform: `translateX(${d * 100 / n}%)` }], { duration, delay, easing: 'ease-in-out' });
+  }
+  /** Tah černého na pásech: figurka nejdřív dojede na své pole a potom popojedou pásy se vším, co na nich stojí. */
+  function animateRoll({ move, captured, capturedAt }, dropped) {
+    const moved = dropped ? 0 : 190, wait = moved + 80, duration = wait + 420;
+    const at = ([x, y]) => `translate(${x * 100}%, ${y * 100}%)`;
+    // cut(d, n): kus figurky, který je zrovna za okrajem, není vidět; d = na které straně, n = kolik procent
+    const cut = (d, n) => (d ? `inset(-30% ${d > 0 ? n : -30}% -30% ${d < 0 ? n : -30}%)` : 'none');
+    const go = (el, from, via, to, side = 0, a = 0, b = 0) => el.animate([
+      { transform: at(from), clipPath: cut(side, a), offset: 0, easing: 'cubic-bezier(.3,.7,.3,1)' }, { transform: at(via), clipPath: cut(side, a), offset: moved / duration },
+      { transform: at(via), clipPath: cut(side, a), offset: wait / duration, easing: 'ease-in-out' }, { transform: at(to), clipPath: cut(side, b), offset: 1 }], { duration });
+    [...$('layer').children].forEach(el => {
+      const to = +el.dataset.at, via = E.ride(to, true), from = dropped ? via : via === move.to ? move.from : via === move.castle?.[1] ? move.castle[0] : via;
+      if (from === to) return;
+      const f = xy(from), v = xy(via), t = xy(to), dx = t[0] - v[0];
+      if (Math.abs(dx) < 2) { go(el, f, v, t); return; }
+      const d = -Math.sign(dx), out = el.cloneNode(true); // přes okraj: jedna kopie vyjede ven, druhá na opačné straně přijede
+      out.removeAttribute('data-at'); $('layer').append(out);
+      go(out, f, v, [v[0] + d, v[1]], d, 0, 100); setTimeout(() => out.remove(), duration);
+      go(el, [t[0] - d, t[1]], [t[0] - d, t[1]], t, -d, 100, 0);
+    });
+    if (captured) { const ghost = addPiece(capturedAt, captured, true); setTimeout(() => ghost.remove(), moved); }
+    $('belts').querySelectorAll('i').forEach(i => runBelt(i, wait, duration - wait));
+  }
+
   /** Přehraje poslední tah na už překreslené šachovnici. */
   function animateLast(entry, dropped) {
-    const { move, piece, target, captured, capturedAt, fused, joins } = entry, el = pieceAt(move.to), still = calm || document.hidden;
+    const { move, piece, target, captured, capturedAt, fused, joins } = entry, el = pieceAt(entry.at), still = calm || document.hidden;
+    if (entry.rolled) { if (!still && el.animate) animateRoll(entry, dropped); return; }
     if (move.drop) {
       if (dropped || still) { pop(el); return; }
       el.style.zIndex = 4;
@@ -1584,6 +1683,7 @@ const Modes = (() => {
         animateLast(last, dropped);
         if (last.fell) sound.fall();
         last.move.drop ? sound.place() : last.fused ? sound.fuse() : last.captured ? sound.take() : sound.move();
+        if (last.rolled) sound.roll();
         if (g.check && !g.over) sound.check();
         if (room && st.turn === room.color) navigator.vibrate?.(30);
       }
@@ -1601,25 +1701,33 @@ const Modes = (() => {
 
   function paintMode(res) {
     const g = game(), st = g.state, falls = E.VARIANTS[g.variant].falls, left = E.untilFall(st);
-    const soon = falls && !res && left <= E.VARIANTS[g.variant].warn, rounds = Math.ceil(left / 2);
-    const sub = round() && !res ? 'Drag sideways to spin' : !falls || res ? '' : left === Infinity ? 'Nothing else will fall' : rounds === 1 ? 'Edge falls after this round' : `Edge falls in ${rounds} rounds`;
+    const soon = !res && (belted() ? st.turn === 'b' : falls && left <= E.VARIANTS[g.variant].warn), rounds = Math.ceil(left / 2);
+    const sub = round() && !res ? 'Drag sideways to spin' : belted() && !res ? 'Belts move after ' + (room?.color === 'b' ? 'you' : 'Black') : !falls || res ? '' : left === Infinity ? 'Nothing else will fall' : rounds === 1 ? 'Edge falls after this round' : `Edge falls in ${rounds} rounds`;
     const html = Modes[g.variant].name + (sub ? `<small${soon ? ' class="soon"' : ''}>${sub}</small>` : '');
     if ($('mode').last !== html) { $('mode').last = html; $('mode').innerHTML = html; }
     $('board').classList.toggle('lava', !!falls);
+    $('board').classList.toggle('belted', belted());
     $('game').classList.toggle('round', round());
     $('board').dataset.ring = st.ring;
   }
 
+  /** Pro černého platí šachovnice až po odjezdu pásů. Když je to jinak, než co právě vidí, hra mu to řekne. */
+  function beltCheck() {
+    const { state: st, check } = game();
+    if (!belted() || st.turn !== 'b') return '';
+    const now = E.attacked(st.board, st.board.indexOf('bK'), 'w');
+    return check === now ? '' : check ? 'brings' : 'saves';
+  }
   const standing = () => (canMove() ? game().legal.filter(m => m.stand) : []);
   const targets = () => (sel !== null && canMove() ? game().legal.filter(m => (m.drop || m.from) === sel) : []); // sel = pole, nebo druh figurky ze zásoby
   function paintSquares() {
     const g = game(), st = g.state, last = g.log[g.log.length - 1], ms = targets();
     const warn = !result() && E.untilFall(st) <= E.VARIANTS[g.variant].warn, ready = standing();
-    const king = g.check ? st.board.indexOf(st.turn + 'K') : -1, foes = g.check && round() ? E.checkers(st) : [];
+    const king = g.check ? st.board.indexOf(st.turn + 'K') : -1, foes = g.check && (round() || belted()) ? E.checkers(st) : [];
     cells.forEach((b, sq) => {
       const p = st.board[sq], m = ms.find(x => x.to === sq && !x.stand), gone = !E.alive(sq, st.ring);
       let c = b.base;
-      if (last && (last.move.from === sq || last.move.to === sq)) c += ' last';
+      if (last && (last.move.from === sq || last.at === sq)) c += ' last';
       if (sq === king) c += ' check';
       if (foes.includes(sq)) c += ' foe';
       if (sq === sel) c += ' sel';
@@ -1672,11 +1780,14 @@ const Modes = (() => {
     } else if (sel !== null && st.board[sel]) {
       t = describe(st.board[sel]);
       if (targets().some(m => m.fuse)) t += ' Merges on the green square.';
+      else if (belted() && st.turn === 'b' && targets().some(m => E.ride(m.to) !== m.to)) t += ' On a belt, it rides one more square.';
       else if (canMove() && st.board[sel][0] === st.turn && !targets().length) t += ' It has no moves right now.';
     } else {
       const who = room ? (room.myTurn ? 'Your move.' : 'Opponent’s move.') : st.turn === 'w' ? 'White to move.' : 'Black to move.';
       if (E.doomed(st)) t = room ? (room.myTurn ? 'Last chance: get your king off the edge!' : 'Your opponent’s king has to leave the edge now.') : (st.turn === 'w' ? 'White’s' : 'Black’s') + ' king has to leave the edge now.';
       else t = (g.check ? 'Check! ' : '') + who + (standing().length ? ' Tap a pawn on the last row to promote it.' : '');
+      if (beltCheck() === 'brings') t += ' The belts will bring the attack to the king.';
+      if (beltCheck() === 'saves') t += ' The king is safe, the belts will carry the attack away.';
       if (room && room.drawOffered) t = 'Draw offer sent. ' + who;
     }
     $('note').textContent = t;
@@ -1692,7 +1803,8 @@ const Modes = (() => {
     if (room && room.superseded) parts.push('<button class="btn main" data-do="take">Play here</button>');
     else if (res) {
       const head = !res.winner ? 'Draw' : room ? (res.winner === room.color ? 'You win!' : 'You lose') : res.winner === 'w' ? 'White wins' : 'Black wins';
-      const why = res.why === 'resign' ? (room && res.winner === room.color ? 'Your opponent resigned.' : 'You resigned.') : res.why === 'fifty' ? `50 moves without ${Modes[game().variant].quiet}.` : WHY[res.why];
+      const why = res.why === 'resign' ? (room && res.winner === room.color ? 'Your opponent resigned.' : 'You resigned.') : res.why === 'fifty' ? `50 moves without ${Modes[game().variant].quiet}.`
+        : WHY[res.why] + (res.why === 'mate' && beltCheck() === 'brings' ? ' The belts are about to bring the attack to the king.' : '');
       parts.push(`<h3>${head}</h3><p>${why}${room && room.peerAgain && !room.again ? ' Your opponent wants a rematch.' : ''}</p>`);
       parts.push(room && room.again ? '<button class="btn main" disabled>Waiting for opponent</button>' : '<button class="btn main" data-do="again">Rematch</button>');
       parts.push('<button class="btn" data-do="home">Home</button>');
@@ -1893,10 +2005,12 @@ const Modes = (() => {
       swap(el, code) { el.innerHTML = P.svg(code); pop(el); },
       pop,
       slide(el, dx, duration) {
-        const end = `translateX(${dx * 100}%)`;
+        const start = el.style.transform || 'none', end = `translateX(${(el.slid = (el.slid || 0) + dx) * 100}%)`;
         el.style.transform = end;
-        if (!calm) el.animate([{ transform: 'none' }, { transform: end }], { duration, easing: 'ease-in-out' });
+        if (!calm) el.animate([{ transform: start }, { transform: end }], { duration, easing: 'ease-in-out' });
       },
+      /** Pás v prostřední řadě, jede doprava; vrátí funkci, která ho popožene o jedno pole. */
+      belt() { const el = put('div', 0, 0, '<div class="r"><i></i></div>'); el.style.cssText = ''; el.className = 'belts'; return ms => runBelt(el.querySelector('i'), 0, ms); },
       alarm(el) { const c = cells.find(i => i.x === el.cell[0] && i.y === el.cell[1]); c.el.style.backgroundColor = 'var(--red)'; },
       sink(edge, riders) {
         const sorted = around([...edge], c => c.x - 2, c => c.y - 1);
