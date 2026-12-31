@@ -270,7 +270,9 @@ const Engine = (() => {
   const VARIANTS = {
     classic: { fuse: false },
     fusion: { fuse: true },
-    // Okraj padá po 13. a 26. kole (ply = počet odehraných půltahů), posledních `warn` půltahů předem bliká.
+    // Okraj padá po 8. a 16. kole (ply = počet odehraných půltahů), posledních `warn` půltahů předem bliká.
+    vanish8: { falls: [16, 32], warn: 6 },
+    // Původní pomalejší rozvrh. Nová hra ho už nenabízí, jen se podle něj dohrají partie rozehrané ve starší verzi.
     vanish: { falls: [26, 52], warn: 6 },
     // Sebraná figurka přejde k soupeři do zásoby a ten ji místo tahu postaví na prázdné pole.
     recruit: { drops: true },
@@ -1141,7 +1143,7 @@ const Modes = (() => {
     return `<svg class="wrap" viewBox="0 0 8 2" role="img" aria-label="The upper belt moves left, the lower belt moves right. A piece leaving on one side comes back on the other.">${cells}<g fill="none" stroke="var(--ink)" stroke-width=".11" stroke-linecap="round" stroke-linejoin="round">${arrow(4.4, 0.5, -0.9)}${arrow(3, 1.5, 0.9)}${arrow(0.98, 0.5, -0.9)}</g>${piece('bR', 4.4, 0)}${piece('bR', 2.5, 0, 0.35)}${piece('wN', 2, 1)}${piece('wN', 3.95, 1, 0.35)}${piece('bB', 1, 0)}${piece('bB', 7, 0, 0.35)}</svg>`;
   };
 
-  return {
+  const all = {
     fusion: {
       name: 'Fusion',
       pitch: 'Move one of your pieces onto another. They merge into one that moves like both.',
@@ -1167,7 +1169,7 @@ const Modes = (() => {
         ${list(['If your opponent captures a merged piece, you lose both.', 'A merged piece can’t split or merge again.', 'Kings and pawns can’t merge.',
           'A queen can’t merge with a rook or a bishop, because it would gain nothing new.', 'A rook that has merged can’t castle.'])}`,
     },
-    vanish: {
+    vanish8: {
       name: 'Vanishing Board',
       pitch: 'The edge of the board falls into lava with everything on it. Get your king inside in time.',
       share: 'Play Vanishing Board with me, chess where the board falls into lava:',
@@ -1183,8 +1185,8 @@ const Modes = (() => {
         if (!await s.wait(700)) return;
         s.sink(edge, lost);
       },
-      rules: () => `<p>Normal chess rules apply and checkmate wins. But the board keeps getting smaller.</p>
-        <div class="shrink">${miniBoard(0, 'Start')}${miniBoard(1, 'After round 13')}${miniBoard(2, 'After round 26')}</div>
+      rules: (first = 8, second = 16) => `<p>Normal chess rules apply and checkmate wins. But the board keeps getting smaller.</p>
+        <div class="shrink">${miniBoard(0, 'Start')}${miniBoard(1, 'After round ' + first)}${miniBoard(2, 'After round ' + second)}</div>
         <h3>How the edge falls</h3>
         ${list(['The edge blinks for 3 rounds, then falls into lava with every piece on it.', 'A round is one move by White and one by Black.', 'The last 4×4 squares stay until the end.'])}
         <h3>Watch out</h3>
@@ -1286,6 +1288,9 @@ const Modes = (() => {
         ${list(['A piece on a belt will be somewhere else next round. Aim at where things are going.', 'A bishop on a belt keeps switching between light and dark squares.', 'A pawn that just moved two squares can still be captured en passant, right behind where it is now.'])}`,
     },
   };
+  // Partie rozehrané před zkrácením rozvrhu; na úvodní obrazovce už místo nich je `newer`.
+  all.vanish = { ...all.vanish8, newer: 'vanish8', rules: () => all.vanish8.rules(13, 26) };
+  return all;
 })();
 
 // Obrazovky a ovládání. Hra sama je v Engine, online stav v Room, spojení v Net.
@@ -1335,7 +1340,7 @@ const Modes = (() => {
   let local = null;            // dva na jednom telefonu
   let sel = null, shown = null, wasOver = false;
 
-  let mode = Modes[store.get('mode')] ? store.get('mode') : 'fusion'; // varianta vybraná na úvodní obrazovce
+  let mode = (id => (Modes[id] ? Modes[id].newer || id : 'fusion'))(store.get('mode')); // varianta vybraná na úvodní obrazovce
 
   const game = () => (room ? room.game : local);
   const result = () => (room ? room.result : local && local.over);
@@ -2026,7 +2031,7 @@ const Modes = (() => {
     $('pitch').textContent = Modes[id].pitch;
     if (!$('home').hidden) playDemo();
   }
-  $('modes').innerHTML = Object.entries(Modes).map(([id, m]) => `<button data-mode="${id}">${m.name}</button>`).join('');
+  $('modes').innerHTML = Object.entries(Modes).filter(([, m]) => !m.newer).map(([id, m]) => `<button data-mode="${id}">${m.name}</button>`).join('');
   $('modes').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { pickMode(b.dataset.mode); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } };
 
   function startLocal(variant) {
